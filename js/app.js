@@ -103,6 +103,8 @@ const ui = {
   tabStudio3d: $('tabStudio3d'),
   tabSessions: $('tabSessions'),
   tabGuides: $('tabGuides'),
+  navTabs: $('navTabs'),
+  navThumb: $('navThumb'),
   sessionsCountBadge: $('sessionsCountBadge'),
 
   workspaceView: $('workspaceView'),
@@ -110,6 +112,14 @@ const ui = {
   guidesView: $('guidesView'),
   guidesSportPills: $('guidesSportPills'),
   guidesContent: $('guidesContent'),
+
+  btnToggleSetup: $('btnToggleSetup'),
+  studioSetupDrawer: $('studioSetupDrawer'),
+  setupSummaryText: $('setupSummaryText'),
+  overlayTogglesBar: $('overlayTogglesBar'),
+  telemetryStrip: $('telemetryStrip'),
+  balanceOrbWell: $('balanceOrbWell'),
+  balanceReadout: $('balanceReadout'),
 
   modeControl: $('modeControl'),
   subModeSelect: $('subModeSelect'),
@@ -1145,6 +1155,8 @@ function syncWorkspaceVisibility() {
   syncSubjectLockUI();
 
   ui.liveControlsBar.hidden = !hasLiveSource;
+  if (ui.overlayTogglesBar) ui.overlayTogglesBar.hidden = !hasAnySource;
+  if (ui.telemetryStrip) ui.telemetryStrip.hidden = !hasAnySource;
   ui.playbackCard.hidden = !hasAnalyzeSource;
   ui.drawingCard.hidden = !hasAnalyzeSource || show3D;
   ui.exportCard.hidden = !hasAnalyzeSource;
@@ -1184,6 +1196,9 @@ function closeActiveSource({ keepTab = true } = {}) {
   drawing.clear();
   renderSessionSummary(null);
   renderCoachingPanel(null);
+  if (poseEngine.isReady()) {
+    setEngineStatus('ready', `Ready (${poseEngine.getDelegate()})`);
+  }
   syncStageAspect();
   if (keepTab) syncWorkspaceVisibility();
 }
@@ -1291,6 +1306,75 @@ function updateCameraTip() {
   ui.cameraTipText.textContent = `${angleObj.label} tip: ${angleObj.tip}`;
 }
 
+function updateSetupSummary() {
+  if (!ui.setupSummaryText) return;
+  const subLabel = getSubModeLabel();
+  const handLabel = state.handedness === 'left' ? 'Left' : 'Right';
+  const angleLabel = state.cameraAngle === 'front' ? 'Front' : 'Side-On';
+  const fmtLabel = state.aspectFormat === 'auto' ? 'Auto' : state.aspectFormat;
+  const qualLabel = state.quality === 'full' ? ' · Pro' : '';
+  ui.setupSummaryText.textContent = `${subLabel} · ${handLabel} · ${angleLabel} · ${fmtLabel}${qualLabel}`;
+}
+
+function updateNavThumb() {
+  if (!ui.navTabs || !ui.navThumb) return;
+  if (window.innerWidth <= 680) {
+    ui.navThumb.style.opacity = '0';
+    return;
+  }
+  const activeTab = ui.navTabs.querySelector('.nav-tab.is-active');
+  if (!activeTab) {
+    ui.navThumb.style.opacity = '0';
+    return;
+  }
+  const x = activeTab.offsetLeft;
+  const w = activeTab.offsetWidth;
+  if (w <= 0) {
+    ui.navThumb.style.opacity = '0';
+    return;
+  }
+  ui.navThumb.style.width = `${w}px`;
+  ui.navThumb.style.transform = `translate3d(${x}px, 0, 0)`;
+  ui.navThumb.style.opacity = '1';
+}
+
+function initBalanceOrb() {
+  const stage = ui.stageCard;
+  if (!stage) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const setTilt = (nx, ny) => {
+    const wells = stage.querySelectorAll('.balance-orb-well');
+    const deg = nx * 13;
+    const bx = nx * 15;
+    const by = ny * 8;
+    const offBalance = Math.abs(deg) > 1.8;
+    wells.forEach((well) => {
+      well.style.setProperty('--tilt', `${deg.toFixed(1)}deg`);
+      well.style.setProperty('--bx', `${bx.toFixed(1)}px`);
+      well.style.setProperty('--by', `${by.toFixed(1)}px`);
+      well.classList.toggle('is-off-balance', offBalance);
+    });
+    if (ui.balanceReadout) {
+      ui.balanceReadout.textContent =
+        Math.abs(deg) < 1.2
+          ? '0.0° BALANCED · FORMLAB'
+          : `${Math.abs(deg).toFixed(1)}° TILT · FINDING BALANCE`;
+    }
+  };
+
+  stage.addEventListener('pointermove', (e) => {
+    if (state.sourceType !== 'none') return;
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+    const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+    setTilt(nx, ny);
+  });
+
+  stage.addEventListener('pointerleave', () => setTilt(0, 0));
+}
+
 function syncConfigButtons() {
   rebuildModeControl();
   ui.handednessControl.querySelectorAll('[data-hand]').forEach((b) => {
@@ -1306,6 +1390,7 @@ function syncConfigButtons() {
   }
   updateSubModeOptions();
   updateCameraTip();
+  updateSetupSummary();
 }
 
 function reanalyzeCurrentFrame() {
@@ -1399,6 +1484,9 @@ function loadDemo(demoId, { openIn3D = false } = {}) {
   const lm = demo.getCurrentLandmarks();
   analyzeAndApply(lm, 0, { updatePanelNow: true, worldLandmarks: null });
   startLoop();
+  if (window.scrollY > 120) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   showToast(`Loaded ${meta.title} — tap any metric to spotlight joints!`, 'success');
 }
 
@@ -1831,11 +1919,80 @@ async function copyText(text, successMsg) {
 /* ---------------- Form Guides & Pro Archetypes ---------------- */
 
 let activeGuideSport = 'cricket';
+let userPickedGuideSport = false;
+let activeGuidePhaseIdx = 0;
+let guideSeqTimer = null;
+
+function stopGuideSequence() {
+  if (guideSeqTimer) {
+    clearInterval(guideSeqTimer);
+    guideSeqTimer = null;
+  }
+  const playBtn = $('btnPlayGuideSequence');
+  if (playBtn) {
+    playBtn.classList.remove('is-playing');
+    const lbl = playBtn.querySelector('.seq-btn-label');
+    if (lbl) lbl.textContent = 'Play Sequence';
+  }
+}
+
+function setActiveGuidePhase(idx) {
+  const guide = SPORT_GUIDES[activeGuideSport];
+  const phases = Array.isArray(guide?.phases) ? guide.phases : [];
+  if (!phases.length || !ui.guidesContent) return;
+  activeGuidePhaseIdx = ((idx % phases.length) + phases.length) % phases.length;
+  const phase = phases[activeGuidePhaseIdx];
+
+  ui.guidesContent.querySelectorAll('[data-guide-phase]').forEach((el) => {
+    const isMatch = Number(el.dataset.guidePhase) === activeGuidePhaseIdx;
+    el.classList.toggle('is-active', isMatch);
+    if (el.hasAttribute('aria-pressed')) {
+      el.setAttribute('aria-pressed', String(isMatch));
+    }
+  });
+
+  const focusCue = $('phaseFocusCue');
+  const focusMistake = $('phaseFocusMistake');
+  const focusDrill = $('phaseFocusDrill');
+  if (focusCue) focusCue.textContent = phase.cue;
+  if (focusMistake) focusMistake.textContent = phase.mistake;
+  if (focusDrill) focusDrill.textContent = phase.drill;
+}
+
+function toggleGuideSequence() {
+  const guide = SPORT_GUIDES[activeGuideSport];
+  const phases = Array.isArray(guide?.phases) ? guide.phases : [];
+  if (!phases.length) return;
+
+  if (guideSeqTimer) {
+    stopGuideSequence();
+    return;
+  }
+  const playBtn = $('btnPlayGuideSequence');
+  if (playBtn) {
+    playBtn.classList.add('is-playing');
+    const lbl = playBtn.querySelector('.seq-btn-label');
+    if (lbl) lbl.textContent = 'Pause Sequence';
+  }
+  setActiveGuidePhase((activeGuidePhaseIdx + 1) % phases.length);
+  guideSeqTimer = setInterval(() => {
+    setActiveGuidePhase((activeGuidePhaseIdx + 1) % phases.length);
+  }, 1900);
+}
 
 function renderFormGuides(sportId = activeGuideSport) {
   if (!ui.guidesContent) return;
+  const prevSport = activeGuideSport;
   activeGuideSport = SPORT_GUIDES[sportId] ? sportId : 'cricket';
+  if (prevSport !== activeGuideSport) {
+    stopGuideSequence();
+    activeGuidePhaseIdx = 0;
+  }
   const guide = SPORT_GUIDES[activeGuideSport];
+  const phases = Array.isArray(guide.phases) ? guide.phases : [];
+  const faults = Array.isArray(guide.faultComparisons) ? guide.faultComparisons : [];
+  if (activeGuidePhaseIdx >= phases.length) activeGuidePhaseIdx = 0;
+  const activePhase = phases[activeGuidePhaseIdx] || null;
 
   if (ui.guidesSportPills) {
     ui.guidesSportPills.querySelectorAll('[data-guide-sport]').forEach((b) => {
@@ -1843,7 +2000,103 @@ function renderFormGuides(sportId = activeGuideSport) {
     });
   }
 
+  const sequenceHtml = phases.length
+    ? `
+    <article class="guide-sequence-card">
+      <div class="guide-sequence-header">
+        <div>
+          <span class="guide-kicker">STEP-BY-STEP VISUAL SEQUENCE</span>
+          <h3 class="guide-headline">${escapeHtml(guide.name)} Form: 4-Phase Breakdown</h3>
+          <p class="guide-subhead">Tap any phase or hit <strong>Play Sequence</strong> to watch how the body loads, coils, strikes, and recovers.</p>
+        </div>
+        <button type="button" class="guide-seq-play-btn" id="btnPlayGuideSequence">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4.2 2.8L13 8L4.2 13.2V2.8Z"/></svg>
+          <span class="seq-btn-label">Play Sequence</span>
+        </button>
+      </div>
+
+      <div class="phase-step-strip" role="group" aria-label="Sequence phases">
+        ${phases
+          .map(
+            (ph, i) => `
+            <button type="button" class="phase-strip-pill${i === activeGuidePhaseIdx ? ' is-active' : ''}" data-guide-phase="${i}" aria-pressed="${i === activeGuidePhaseIdx}">
+              <span class="phase-pill-num">${escapeHtml(ph.num)}</span>
+              <span>${escapeHtml(ph.phaseName)}</span>
+            </button>`
+          )
+          .join('')}
+      </div>
+
+      <div class="phase-visual-grid">
+        ${phases
+          .map(
+            (ph, i) => `
+            <button type="button" class="phase-visual-card${i === activeGuidePhaseIdx ? ' is-active' : ''}" data-guide-phase="${i}" aria-pressed="${i === activeGuidePhaseIdx}">
+              <div class="phase-svg-stage">${ph.svg}</div>
+              <div class="phase-card-meta">
+                <span class="phase-badge-num">Phase ${escapeHtml(ph.num)}</span>
+                <span class="phase-target-chip">${escapeHtml(ph.target)}</span>
+              </div>
+              <h4 class="phase-card-title">${escapeHtml(ph.title)}</h4>
+              <p class="phase-card-cue">${escapeHtml(ph.cue)}</p>
+            </button>`
+          )
+          .join('')}
+      </div>
+
+      ${
+        activePhase
+          ? `
+          <div class="phase-focus-bar" aria-live="polite">
+            <div class="phase-focus-item">
+              <span class="phase-focus-label">Coaching Cue</span>
+              <p class="phase-focus-text" id="phaseFocusCue">${escapeHtml(activePhase.cue)}</p>
+            </div>
+            <div class="phase-focus-item">
+              <span class="phase-focus-label is-fix">Common Fault</span>
+              <p class="phase-focus-text" id="phaseFocusMistake">${escapeHtml(activePhase.mistake)}</p>
+            </div>
+            <div class="phase-focus-item">
+              <span class="phase-focus-label">Quick Drill</span>
+              <p class="phase-focus-text" id="phaseFocusDrill">${escapeHtml(activePhase.drill)}</p>
+            </div>
+          </div>`
+          : ''
+      }
+    </article>`
+    : '';
+
+  const faultsHtml = faults.length
+    ? `
+    <h3 class="guide-section-title">Spot &amp; Fix Common Mistakes (${escapeHtml(guide.name)})</h3>
+    <div class="fault-compare-grid">
+      ${faults
+        .map(
+          (fc) => `
+          <article class="fault-compare-card">
+            <h4 class="fault-compare-title">${escapeHtml(fc.title)}</h4>
+            <div class="fault-pair">
+              <div class="fault-pane is-do">
+                <div class="fault-pane-label">✓ Do</div>
+                ${fc.doSvg}
+              </div>
+              <div class="fault-pane is-dont">
+                <div class="fault-pane-label">✕ Don't</div>
+                ${fc.dontSvg}
+              </div>
+            </div>
+            <p class="fault-fix-cue"><strong>Fix cue:</strong> ${escapeHtml(fc.fixCue)}</p>
+          </article>`
+        )
+        .join('')}
+    </div>`
+    : '';
+
   ui.guidesContent.innerHTML = `
+    ${sequenceHtml}
+
+    ${faultsHtml}
+
     <article class="guide-blueprint-card">
       <div>
         <span class="guide-kicker">${escapeHtml(guide.kicker)}</span>
@@ -1852,24 +2105,6 @@ function renderFormGuides(sportId = activeGuideSport) {
       </div>
       <div class="guide-diagram-stage">${guide.diagramSvg}</div>
     </article>
-
-    <div class="guide-steps-grid">
-      ${guide.steps
-        .map(
-          (st, i) => `
-          <article class="guide-step-card" style="--i:${i}">
-            <div class="guide-step-top">
-              <span class="guide-step-num">${escapeHtml(st.num)}</span>
-              <span class="guide-step-target">${escapeHtml(st.target)}</span>
-            </div>
-            <h4 class="guide-step-title">${escapeHtml(st.title)}</h4>
-            <p class="guide-step-copy"><strong>Why it works:</strong> ${escapeHtml(st.why)}</p>
-            <p class="guide-step-copy"><strong>Common fault:</strong> ${escapeHtml(st.mistake)}</p>
-            <div class="metric-drill-box"><strong>Drill:</strong> ${escapeHtml(st.drill)}</div>
-          </article>`
-        )
-        .join('')}
-    </div>
 
     <h3 class="guide-section-title">Pro Form Archetypes &amp; Comparisons (${escapeHtml(guide.name)})</h3>
     <div class="archetypes-grid">
@@ -1903,6 +2138,9 @@ function renderFormGuides(sportId = activeGuideSport) {
 /* ---------------- Tab & Overlay UI Helpers ---------------- */
 
 function switchTab(tab, { keepSource = false } = {}) {
+  if (tab !== 'guides') {
+    stopGuideSequence();
+  }
   if (!keepSource && state.sourceType === 'live' && tab !== 'live') {
     closeActiveSource({ keepTab: false });
   }
@@ -1912,6 +2150,7 @@ function switchTab(tab, { keepSource = false } = {}) {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', String(active));
   });
+  updateNavThumb();
   if (tab === 'studio3d') {
     setViewMode('3d');
     if (!keepSource && state.sourceType === 'none') {
@@ -1924,7 +2163,7 @@ function switchTab(tab, { keepSource = false } = {}) {
   }
   syncWorkspaceVisibility();
   if (tab === 'sessions') refreshSessionsUI();
-  if (tab === 'guides') renderFormGuides(activeGuideSport || state.sport);
+  if (tab === 'guides') renderFormGuides(userPickedGuideSport ? activeGuideSport : state.sport);
 }
 
 function syncOverlayButtons() {
@@ -1961,19 +2200,41 @@ function bindEvents() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // Form Guides sport filter + live demo launcher
+  // Collapsible Setup Drawer
+  if (ui.btnToggleSetup && ui.studioSetupDrawer) {
+    ui.btnToggleSetup.addEventListener('click', () => {
+      const willOpen = ui.studioSetupDrawer.hidden;
+      ui.studioSetupDrawer.hidden = !willOpen;
+      ui.btnToggleSetup.setAttribute('aria-expanded', String(willOpen));
+    });
+  }
+
+  // Form Guides sport filter, phase sequence & live demo launcher
   if (ui.guidesSportPills) {
     ui.guidesSportPills.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-guide-sport]');
       if (!btn) return;
+      userPickedGuideSport = true;
       renderFormGuides(btn.dataset.guideSport);
     });
   }
   if (ui.guidesContent) {
     ui.guidesContent.addEventListener('click', (e) => {
+      const playSeqBtn = e.target.closest('#btnPlayGuideSequence');
+      if (playSeqBtn) {
+        toggleGuideSequence();
+        return;
+      }
+      const phaseBtn = e.target.closest('[data-guide-phase]');
+      if (phaseBtn) {
+        stopGuideSequence();
+        setActiveGuidePhase(Number(phaseBtn.dataset.guidePhase));
+        return;
+      }
       const btn3d = e.target.closest('[data-launch-demo-3d]');
       if (btn3d) {
-        loadDemo(btn3d.dataset.launchDemo3d, { openIn3D: true });
+        const demoId3d = btn3d.getAttribute('data-launch-demo-3d');
+        loadDemo(demoId3d, { openIn3D: true });
         return;
       }
       const btn = e.target.closest('[data-launch-demo]');
@@ -2018,6 +2279,7 @@ function bindEvents() {
       if (q === state.quality) return;
       state.quality = q;
       document.querySelectorAll('[data-quality]').forEach((b) => b.classList.toggle('is-active', b.dataset.quality === q));
+      updateSetupSummary();
       if (state.sourceType !== 'demo') {
         await ensurePoseEngine();
       }
@@ -2036,6 +2298,7 @@ function bindEvents() {
 
   ui.subModeSelect.addEventListener('change', () => {
     state.subMode = ui.subModeSelect.value;
+    updateSetupSummary();
     reanalyzeCurrentFrame();
   });
 
@@ -2062,6 +2325,7 @@ function bindEvents() {
       if (!btn) return;
       state.aspectFormat = btn.dataset.format;
       syncStageAspect();
+      updateSetupSummary();
       const fmt = getResolvedExportFormat();
       showToast(`Stage & export format: ${state.aspectFormat === 'auto' ? `Auto (${fmt})` : fmt}`);
     });
@@ -2443,7 +2707,10 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener('resize', () => renderCurrentFrame());
+  window.addEventListener('resize', () => {
+    renderCurrentFrame();
+    updateNavThumb();
+  });
 }
 
 /* ---------------- Boot ---------------- */
@@ -2462,6 +2729,8 @@ async function init() {
   syncStageAspect();
   syncWorkspaceVisibility();
   bindEvents();
+  initBalanceOrb();
+  requestAnimationFrame(() => updateNavThumb());
   registerServiceWorker();
   renderCurrentFrame();
   await refreshSessionsUI();
