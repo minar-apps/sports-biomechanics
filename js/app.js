@@ -255,6 +255,23 @@ const renderer = new OverlayRenderer(ui.stageCanvas);
 const studio3d = ui.studio3dView ? new FrozenTurntableController(ui.studio3dView) : null;
 const viewer3D = null;
 let userPickedStudioSport = false;
+let videoManifest = { action: {}, orbit360: {} };
+
+async function loadVideoManifest() {
+  try {
+    const res = await fetch('./assets/videos/manifest.json', { cache: 'no-cache' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        videoManifest = {
+          action: data.action || {},
+          orbit360: data.orbit360 || {},
+        };
+        studio3d?.setOrbitManifest(videoManifest.orbit360);
+      }
+    }
+  } catch (_) {}
+}
 const camera = new CameraManager();
 const demo = new DemoPlayer();
 const store = new SessionStore();
@@ -1444,7 +1461,65 @@ function buildDemoSummary() {
   renderSessionSummary(summary);
 }
 
+async function loadSampleVideoUrl(url, meta) {
+  closeActiveSource({ keepTab: false });
+  switchTab('analyze', { keepSource: true });
+  if (meta.sport && meta.sport !== state.sport) {
+    switchSport(meta.sport, { closeDemo: false });
+  }
+  state.mode = meta.mode;
+  state.subMode = meta.subMode;
+  state.handedness = meta.handedness;
+  state.cameraAngle = meta.cameraAngle;
+  syncConfigButtons();
+
+  ui.sourceVideo.src = url;
+  ui.sourceVideo.playbackRate = state.playbackRate;
+  ui.sourceVideo.loop = true;
+  state.sourceType = 'video';
+  state.sourceTitle = `${meta.title} (Real Video)`;
+  syncWorkspaceVisibility();
+
+  try {
+    await new Promise((resolve, reject) => {
+      const onLoaded = () => {
+        ui.sourceVideo.removeEventListener('loadeddata', onLoaded);
+        ui.sourceVideo.removeEventListener('error', onError);
+        resolve();
+      };
+      const onError = () => {
+        ui.sourceVideo.removeEventListener('loadeddata', onLoaded);
+        ui.sourceVideo.removeEventListener('error', onError);
+        reject(new Error('Could not load sample video.'));
+      };
+      ui.sourceVideo.addEventListener('loadeddata', onLoaded);
+      ui.sourceVideo.addEventListener('error', onError);
+      ui.sourceVideo.load();
+    });
+  } catch (err) {
+    showToast(err.message, 'error');
+    closeActiveSource();
+    return;
+  }
+
+  syncStageAspect();
+  await ensurePoseEngine();
+  await seekVideoTo(0);
+  ui.sourceVideo.play().catch(() => {});
+  updatePlayPauseUI();
+  updateTimelineUI();
+  startLoop();
+  showToast(`Tracking real athlete video: ${meta.title}`, 'success');
+}
+
 function loadDemo(demoId) {
+  const realVideoUrl = videoManifest.action?.[demoId];
+  if (realVideoUrl) {
+    demo.load(demoId);
+    const meta = demo.getMeta();
+    loadSampleVideoUrl(realVideoUrl, meta);
+    return;
+  }
   closeActiveSource({ keepTab: false });
   switchTab('analyze', { keepSource: true });
   setViewMode('2d');
@@ -2732,6 +2807,7 @@ async function init() {
   syncWorkspaceVisibility();
   bindEvents();
   initBalanceOrb();
+  loadVideoManifest();
   requestAnimationFrame(() => updateNavThumb());
   registerServiceWorker();
   renderCurrentFrame();

@@ -1,15 +1,11 @@
 /**
- * FormLab v4.0 — Frozen-in-Time 3D Studio
- * Two crisp views of the SAME peak-form pose (NO looping motion):
- *   1. Real Photos (Angles) — verified photorealistic athlete views (Front / 3/4 / Side)
- *      with drag-to-switch angle scrubbing and biomechanics alignment overlays.
- *   2. 360° Free Orbit (Frozen) — continuous 360° horizontal + overhead drag orbit
- *      around the frozen peak-form biomechanics model (still frame, never auto-plays).
+ * FormLab v4.1 — Real-Person Frozen 360° Studio
+ * Zero stick/mannequin models.
+ * - When a real frozen 360° bullet-time MP4 is present in assets/videos/manifest.json
+ *   (orbit360.<sport>), dragging left/right smoothly scrubs 0°–360° around the real frozen athlete.
+ * - Otherwise displays verified real-athlete angle photographs (Front / 3/4 / Side)
+ *   with toggleable biomechanics alignment overlays and angle-specific coaching cues.
  */
-
-import { Biomechanics3DViewer } from './viewer-3d.js';
-import { DemoPlayer } from './demo-generator.js';
-import { SportRegistry } from './biomechanics-core.js';
 
 export const STUDIO_3D_POSES = {
   basketball: {
@@ -17,10 +13,8 @@ export const STUDIO_3D_POSES = {
     sport: 'Basketball',
     title: 'Jump Shot Release (Frozen Apex)',
     subtitle:
-      'Frozen STILL at peak shooting release — compare verified real-athlete angles or switch to 360° Free Orbit to spin smoothly around the exact frozen pose.',
+      'Real shooter frozen at peak release — inspect verified front, 3/4, and side angles (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
     athleteTag: 'Peak Jump Shot Release Reference',
-    demoId: 'basketball-jumpshot',
-    frozenTimeSec: 1.55,
     angles: [
       {
         deg: 0,
@@ -75,10 +69,8 @@ export const STUDIO_3D_POSES = {
     sport: 'Volleyball',
     title: 'Airborne Bow-and-Arrow Load',
     subtitle:
-      'Outside hitter frozen mid-air in the bow-and-arrow load — inspect real front & side angles or orbit 360° continuously around the frozen spike pose.',
+      'Real outside hitter frozen mid-air in the bow-and-arrow load — inspect front & side angles (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
     athleteTag: 'High-Elbow Bow Torque Reference',
-    demoId: 'volleyball-spike',
-    frozenTimeSec: 1.45,
     angles: [
       {
         deg: 0,
@@ -116,10 +108,8 @@ export const STUDIO_3D_POSES = {
     sport: 'Cricket',
     title: 'Fast Bowling Delivery Release',
     subtitle:
-      'Bowler frozen at peak 12 o’clock release — inspect real front & side-on views or use 360° Free Orbit to check alignment from every angle.',
+      'Real fast bowler frozen at peak 12 o’clock release — inspect front & side-on views (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
     athleteTag: 'Side-On Braced Release Reference',
-    demoId: 'bowling-demo',
-    frozenTimeSec: 1.5,
     angles: [
       {
         deg: 0,
@@ -157,10 +147,8 @@ export const STUDIO_3D_POSES = {
     sport: 'Soccer',
     title: 'Instep Power Strike Contact',
     subtitle:
-      'Striker frozen at locked-laces contact — compare real front & side views or spin 360° freely around the exact frozen striking pose.',
+      'Real striker frozen at locked-laces contact — inspect front & side views (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
     athleteTag: 'Driven Instep Strike Reference',
-    demoId: 'soccer-instep',
-    frozenTimeSec: 1.45,
     angles: [
       {
         deg: 0,
@@ -198,26 +186,26 @@ export class FrozenTurntableController {
   constructor(rootEl) {
     this.root = rootEl;
     this.sportId = 'basketball';
-    this.viewMode = 'photos'; // 'photos' | 'orbit3d'
+    this.orbitVideos = {};
+    this.isVideoOrbit = false;
+    this.orbitDeg = 0;
     this.angleIndex = 0;
     this.showOverlay = true;
     this.autoTimer = null;
     this.dragStartX = null;
     this.dragAccum = 0;
     this.preloaded = new Set();
-    this.demoPlayer = new DemoPlayer();
-    this.viewer3D = null;
-    this.orbitRaf = null;
-    this.cachedFrame = null;
 
     if (this.root) {
       this._renderShell();
-      this.viewer3D = new Biomechanics3DViewer(this.els.orbitCanvas, {
-        onCameraChange: ({ preset, autoOrbit }) => this._syncOrbitPresetUI(preset, autoOrbit),
-      });
       this._bindEvents();
       this.setSport('basketball');
     }
+  }
+
+  setOrbitManifest(orbitMap = {}) {
+    this.orbitVideos = orbitMap || {};
+    this.setSport(this.sportId);
   }
 
   _preload(pose) {
@@ -233,34 +221,28 @@ export class FrozenTurntableController {
     this.root.innerHTML = `
       <div class="turntable-header">
         <div>
-          <span class="telemetry-micro-label">FROZEN IN TIME · STILL-POSE INSPECTOR</span>
+          <span class="telemetry-micro-label">FROZEN REAL-ATHLETE STUDIO · NO STICK FIGURES</span>
           <h2 class="sessions-title" id="ttTitle">Jump Shot Release</h2>
           <p class="sessions-subtitle" id="ttSubtitle"></p>
         </div>
-        <div class="turntable-header-controls">
-          <div class="segmented-control" id="ttModeControl" role="group" aria-label="Studio display mode">
-            <button type="button" class="seg-btn is-active" data-tt-mode="photos">Real Photos</button>
-            <button type="button" class="seg-btn" data-tt-mode="orbit3d">360° Free Orbit</button>
-          </div>
-          <div class="guides-sport-pills" id="ttSportPills" role="group" aria-label="Select frozen athlete pose">
-            <button type="button" class="sport-pill is-active" data-tt-sport="basketball">Basketball</button>
-            <button type="button" class="sport-pill" data-tt-sport="volleyball">Volleyball</button>
-            <button type="button" class="sport-pill" data-tt-sport="cricket">Cricket</button>
-            <button type="button" class="sport-pill" data-tt-sport="soccer">Soccer</button>
-          </div>
+        <div class="guides-sport-pills" id="ttSportPills" role="group" aria-label="Select frozen athlete pose">
+          <button type="button" class="sport-pill is-active" data-tt-sport="basketball">Basketball</button>
+          <button type="button" class="sport-pill" data-tt-sport="volleyball">Volleyball</button>
+          <button type="button" class="sport-pill" data-tt-sport="cricket">Cricket</button>
+          <button type="button" class="sport-pill" data-tt-sport="soccer">Soccer</button>
         </div>
       </div>
 
       <div class="turntable-grid">
         <div class="turntable-stage-card">
-          <!-- Real-Photo Angle View -->
-          <div class="turntable-viewport" id="ttViewport" role="region" aria-label="Frozen real-athlete angle view">
+          <div class="turntable-viewport" id="ttViewport" role="region" aria-label="Frozen real-athlete view — drag left or right to orbit">
             <img id="ttImage" class="turntable-img" alt="" draggable="false" />
+            <video id="ttVideo" class="turntable-video" playsinline muted loop preload="auto" hidden></video>
             <svg id="ttOverlay" class="turntable-overlay-svg" viewBox="0 0 640 480" fill="none" aria-hidden="true"></svg>
 
             <div class="turntable-hud-top">
               <span class="tt-compass-pill" id="ttCompassPill">0° · Front</span>
-              <span class="tt-drag-hint">Frozen Pose · Drag or Tap Angles</span>
+              <span class="tt-drag-hint" id="ttDragHint">Real Athlete · Drag or Tap Angles</span>
             </div>
 
             <div class="turntable-hud-bottom">
@@ -271,25 +253,6 @@ export class FrozenTurntableController {
               </div>
             </div>
           </div>
-
-          <!-- 360° Free Orbit View (Frozen Still Pose — NO playback loop) -->
-          <div class="turntable-viewport turntable-orbit-wrap" id="ttOrbitWrap" hidden>
-            <canvas id="ttOrbitCanvas" class="turntable-orbit-canvas" width="960" height="540"></canvas>
-            <div class="turntable-hud-top">
-              <span class="tt-compass-pill">Frozen 360° Free Orbit</span>
-              <span class="tt-drag-hint">Drag Anywhere to Spin</span>
-            </div>
-            <div class="turntable-hud-bottom">
-              <div class="tt-angle-pills" id="ttOrbitPresets" role="group" aria-label="360 orbit camera presets">
-                <button type="button" class="orbit-pill is-active" data-tt-preset="iso">3/4</button>
-                <button type="button" class="orbit-pill" data-tt-preset="side">Side</button>
-                <button type="button" class="orbit-pill" data-tt-preset="front">Front</button>
-                <button type="button" class="orbit-pill" data-tt-preset="back">Back</button>
-                <button type="button" class="orbit-pill" data-tt-preset="top">Top</button>
-              </div>
-              <button type="button" class="orbit-pill" id="ttOrbitSpin">Auto-Spin</button>
-            </div>
-          </div>
         </div>
 
         <aside class="panel-card turntable-info-card">
@@ -297,14 +260,14 @@ export class FrozenTurntableController {
           <h3 class="turntable-focus-title" id="ttFocusTitle"></h3>
           <p class="turntable-focus-cue" id="ttFocusCue"></p>
           <div class="archetype-metrics" id="ttMetrics"></div>
-          <div class="tt-scrubber-box" id="ttScrubberBox">
+          <div class="tt-scrubber-box">
             <div class="tt-scrubber-label">
-              <span>Verified Angle</span>
+              <span id="ttScrubLabel">Verified Angle</span>
               <strong id="ttScrubDeg">0°</strong>
             </div>
             <input type="range" id="ttRange" class="timeline-scrubber" min="0" max="2" step="1" value="0" aria-label="Orbit angle slider" />
           </div>
-          <p class="tt-note">The athlete stays completely STILL at peak release so you can inspect alignment from front, side, and 360° overhead without motion blur.</p>
+          <p class="tt-note" id="ttNote">Drop a frozen 360° orbit MP4 into <code>assets/videos/</code> to unlock continuous 0°–360° scrubbing around the real athlete.</p>
         </aside>
       </div>
     `;
@@ -312,36 +275,28 @@ export class FrozenTurntableController {
     this.els = {
       title: this.root.querySelector('#ttTitle'),
       subtitle: this.root.querySelector('#ttSubtitle'),
-      modeControl: this.root.querySelector('#ttModeControl'),
       sportPills: this.root.querySelector('#ttSportPills'),
       viewport: this.root.querySelector('#ttViewport'),
       image: this.root.querySelector('#ttImage'),
+      video: this.root.querySelector('#ttVideo'),
       overlay: this.root.querySelector('#ttOverlay'),
       compass: this.root.querySelector('#ttCompassPill'),
+      dragHint: this.root.querySelector('#ttDragHint'),
       anglePills: this.root.querySelector('#ttAnglePills'),
       btnLines: this.root.querySelector('#ttBtnLines'),
       btnAuto: this.root.querySelector('#ttBtnAuto'),
-      orbitWrap: this.root.querySelector('#ttOrbitWrap'),
-      orbitCanvas: this.root.querySelector('#ttOrbitCanvas'),
-      orbitPresets: this.root.querySelector('#ttOrbitPresets'),
-      orbitSpin: this.root.querySelector('#ttOrbitSpin'),
       athleteTag: this.root.querySelector('#ttAthleteTag'),
       focusTitle: this.root.querySelector('#ttFocusTitle'),
       focusCue: this.root.querySelector('#ttFocusCue'),
       metrics: this.root.querySelector('#ttMetrics'),
-      scrubberBox: this.root.querySelector('#ttScrubberBox'),
+      scrubLabel: this.root.querySelector('#ttScrubLabel'),
       scrubDeg: this.root.querySelector('#ttScrubDeg'),
       range: this.root.querySelector('#ttRange'),
+      note: this.root.querySelector('#ttNote'),
     };
   }
 
   _bindEvents() {
-    this.els.modeControl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-tt-mode]');
-      if (!btn) return;
-      this.setViewMode(btn.dataset.ttMode);
-    });
-
     this.els.sportPills.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-tt-sport]');
       if (!btn) return;
@@ -350,14 +305,25 @@ export class FrozenTurntableController {
 
     this.els.anglePills.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-tt-idx]');
-      if (!btn) return;
-      this.stopAuto();
-      this.setAngleIndex(Number(btn.dataset.ttIdx));
+      if (btn) {
+        this.stopAuto();
+        this.setAngleIndex(Number(btn.dataset.ttIdx));
+        return;
+      }
+      const degBtn = e.target.closest('[data-tt-deg]');
+      if (degBtn && this.isVideoOrbit) {
+        this.stopAuto();
+        this.setVideoOrbitDeg(Number(degBtn.dataset.ttDeg));
+      }
     });
 
     this.els.range.addEventListener('input', () => {
       this.stopAuto();
-      this.setAngleIndex(Number(this.els.range.value));
+      if (this.isVideoOrbit) {
+        this.setVideoOrbitDeg(Number(this.els.range.value));
+      } else {
+        this.setAngleIndex(Number(this.els.range.value));
+      }
     });
 
     this.els.btnLines.addEventListener('click', () => {
@@ -372,26 +338,7 @@ export class FrozenTurntableController {
       else this.startAuto();
     });
 
-    // Frozen 360° Free Orbit controls
-    this.els.orbitPresets.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-tt-preset]');
-      if (!btn || !this.viewer3D) return;
-      this.viewer3D.setPreset(btn.dataset.ttPreset);
-      this._renderFrozen3D();
-    });
-    this.els.orbitSpin.addEventListener('click', () => {
-      if (!this.viewer3D) return;
-      this.viewer3D.toggleAutoOrbit();
-      this._startOrStopOrbitLoop();
-    });
-    this.els.orbitCanvas.addEventListener('pointermove', () => {
-      if (this.viewMode === 'orbit3d') this._renderFrozen3D();
-    });
-    this.els.orbitCanvas.addEventListener('pointerup', () => {
-      if (this.viewMode === 'orbit3d') this._renderFrozen3D();
-    });
-
-    // Pointer drag horizontally on real photo view
+    // Pointer drag horizontally to scrub 360° video OR switch real-athlete angle photos
     const vp = this.els.viewport;
     vp.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
@@ -406,6 +353,10 @@ export class FrozenTurntableController {
       if (this.dragStartX == null) return;
       const dx = e.clientX - this.dragStartX;
       this.dragStartX = e.clientX;
+      if (this.isVideoOrbit) {
+        this.setVideoOrbitDeg(this.orbitDeg + dx * 0.65);
+        return;
+      }
       this.dragAccum += dx;
       const stepPx = 64;
       if (Math.abs(this.dragAccum) >= stepPx) {
@@ -424,101 +375,11 @@ export class FrozenTurntableController {
     vp.addEventListener('pointercancel', endDrag);
   }
 
-  _syncOrbitPresetUI(preset, autoOrbit = false) {
-    if (!this.els?.orbitPresets) return;
-    this.els.orbitPresets.querySelectorAll('[data-tt-preset]').forEach((b) => {
-      b.classList.toggle('is-active', !autoOrbit && b.dataset.ttPreset === preset);
-    });
-    this.els.orbitSpin?.classList.toggle('is-active', Boolean(autoOrbit));
-  }
-
-  _sampleFrozenPose(pose) {
-    this.demoPlayer.load(pose.demoId);
-    this.demoPlayer.pause();
-    const t = Math.min(this.demoPlayer.duration, pose.frozenTimeSec ?? 1.45);
-    this.demoPlayer.seek(t);
-    const meta = this.demoPlayer.getMeta();
-    const landmarks = this.demoPlayer.getCurrentLandmarks();
-    const sport = SportRegistry.get(meta.sport);
-    const analysis = sport
-      ? sport.analyzeFrame(landmarks, {
-          mode: meta.mode,
-          subMode: meta.subMode,
-          handedness: meta.handedness,
-          cameraAngle: meta.cameraAngle,
-          history: [],
-        })
-      : null;
-    this.cachedFrame = { meta, landmarks, analysis };
-  }
-
-  _renderFrozen3D() {
-    if (!this.viewer3D || !this.cachedFrame) return;
-    const { meta, landmarks, analysis } = this.cachedFrame;
-    this.viewer3D.render({
-      landmarks,
-      worldLandmarks: null,
-      analysis,
-      options: {
-        sport: meta.sport,
-        mode: meta.mode,
-        handedness: meta.handedness,
-        showSkeleton: true,
-        showAngles: true,
-        showGuides: true,
-        showTrail: false,
-      },
-    });
-  }
-
-  _startOrStopOrbitLoop() {
-    if (this.orbitRaf) {
-      cancelAnimationFrame(this.orbitRaf);
-      this.orbitRaf = null;
-    }
-    if (this.viewMode !== 'orbit3d') return;
-    const tick = () => {
-      if (this.viewMode !== 'orbit3d') {
-        this.orbitRaf = null;
-        return;
-      }
-      this._renderFrozen3D();
-      this.orbitRaf = requestAnimationFrame(tick);
-    };
-    this.orbitRaf = requestAnimationFrame(tick);
-  }
-
-  setViewMode(mode) {
-    this.stopAuto();
-    this.viewMode = mode === 'orbit3d' ? 'orbit3d' : 'photos';
-    this.els.modeControl.querySelectorAll('[data-tt-mode]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.ttMode === this.viewMode);
-    });
-    const isOrbit = this.viewMode === 'orbit3d';
-    this.els.viewport.hidden = isOrbit;
-    this.els.orbitWrap.hidden = !isOrbit;
-    this.els.scrubberBox.hidden = isOrbit;
-
-    if (isOrbit) {
-      this._sampleFrozenPose(STUDIO_3D_POSES[this.sportId]);
-      this.viewer3D?.setPreset('iso');
-      this._startOrStopOrbitLoop();
-    } else {
-      if (this.orbitRaf) {
-        cancelAnimationFrame(this.orbitRaf);
-        this.orbitRaf = null;
-      }
-      this.setAngleIndex(this.angleIndex);
-    }
-  }
-
   setSport(sportId) {
     this.stopAuto();
     this.sportId = STUDIO_3D_POSES[sportId] ? sportId : 'basketball';
     const pose = STUDIO_3D_POSES[this.sportId];
     this._preload(pose);
-    this._sampleFrozenPose(pose);
-    this.angleIndex = 0;
 
     this.els.sportPills.querySelectorAll('[data-tt-sport]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.ttSport === this.sportId);
@@ -527,19 +388,91 @@ export class FrozenTurntableController {
     this.els.title.textContent = pose.title;
     this.els.subtitle.textContent = pose.subtitle;
     this.els.athleteTag.textContent = `${pose.sport} · ${pose.athleteTag}`;
-    this.els.range.max = String(Math.max(0, pose.angles.length - 1));
 
-    this.els.anglePills.innerHTML = pose.angles
-      .map(
-        (a, i) =>
-          `<button type="button" class="orbit-pill${i === 0 ? ' is-active' : ''}" data-tt-idx="${i}">${a.shortLabel}</button>`
-      )
-      .join('');
+    const orbitSrc = this.orbitVideos?.[this.sportId];
+    this.isVideoOrbit = Boolean(orbitSrc);
 
-    this.setAngleIndex(0);
-    if (this.viewMode === 'orbit3d') {
-      this._renderFrozen3D();
+    if (this.isVideoOrbit) {
+      this.els.image.hidden = true;
+      this.els.video.hidden = false;
+      this.els.video.src = orbitSrc;
+      this.els.video.pause();
+      this.els.video.load();
+      this.els.dragHint.textContent = 'Drag Left / Right to Orbit 360°';
+      this.els.scrubLabel.textContent = '360° Orbit Angle';
+      this.els.range.min = '0';
+      this.els.range.max = '359';
+      this.els.range.step = '1';
+      this.els.btnAuto.textContent = 'Auto-Orbit';
+      this.els.note.textContent = 'Real-athlete frozen 360° clip active — drag horizontally or use angle pills to inspect every angle.';
+      this.els.anglePills.innerHTML = [
+        { deg: 0, label: 'Front' },
+        { deg: 90, label: 'Side' },
+        { deg: 180, label: 'Back' },
+        { deg: 270, label: 'Left' },
+      ]
+        .map((p, i) => `<button type="button" class="orbit-pill${i === 0 ? ' is-active' : ''}" data-tt-deg="${p.deg}">${p.label}</button>`)
+        .join('');
+      this.setVideoOrbitDeg(0);
+    } else {
+      this.els.video.pause();
+      this.els.video.removeAttribute('src');
+      this.els.video.hidden = true;
+      this.els.image.hidden = false;
+      this.els.dragHint.textContent = 'Real Athlete · Drag or Tap Angles';
+      this.els.scrubLabel.textContent = 'Verified Angle';
+      this.els.range.min = '0';
+      this.els.range.max = String(Math.max(0, pose.angles.length - 1));
+      this.els.range.step = '1';
+      this.els.btnAuto.textContent = 'Auto-Cycle';
+      this.els.note.innerHTML =
+        'Showing verified real-athlete reference angles. Drop a frozen 360° orbit MP4 into <code>assets/videos/</code> to unlock full 0°–360° smooth scrubbing.';
+      this.els.anglePills.innerHTML = pose.angles
+        .map(
+          (a, i) =>
+            `<button type="button" class="orbit-pill${i === 0 ? ' is-active' : ''}" data-tt-idx="${i}">${a.shortLabel}</button>`
+        )
+        .join('');
+      this.setAngleIndex(0);
     }
+  }
+
+  setVideoOrbitDeg(deg) {
+    const pose = STUDIO_3D_POSES[this.sportId];
+    this.orbitDeg = ((Math.round(deg) % 360) + 360) % 360;
+    const vid = this.els.video;
+    if (vid && Number.isFinite(vid.duration) && vid.duration > 0) {
+      vid.currentTime = (this.orbitDeg / 360) * vid.duration;
+    }
+    const label =
+      this.orbitDeg < 45 || this.orbitDeg >= 315
+        ? 'Front'
+        : this.orbitDeg < 135
+        ? 'Side'
+        : this.orbitDeg < 225
+        ? 'Back'
+        : 'Left';
+    this.els.compass.textContent = `${this.orbitDeg}° · ${label}`;
+    this.els.scrubDeg.textContent = `${this.orbitDeg}° (${label})`;
+    this.els.range.value = String(this.orbitDeg);
+
+    // Match closest coaching note from pose.angles
+    const nearest = pose.angles.reduce((best, cur) =>
+      Math.abs(cur.deg - this.orbitDeg) < Math.abs(best.deg - this.orbitDeg) ? cur : best
+    );
+    this.els.focusTitle.textContent = nearest.focus;
+    this.els.focusCue.textContent = nearest.cue;
+    this.els.metrics.innerHTML = (nearest.metrics || [])
+      .map((m) => `<span class="archetype-chip">${m}</span>`)
+      .join('');
+    this.els.overlay.innerHTML = nearest.overlaySvg || '';
+    this.els.overlay.style.opacity = this.showOverlay ? '1' : '0';
+
+    this.els.anglePills.querySelectorAll('[data-tt-deg]').forEach((b) => {
+      const d = Number(b.dataset.ttDeg);
+      const diff = Math.min(Math.abs(d - this.orbitDeg), 360 - Math.abs(d - this.orbitDeg));
+      b.classList.toggle('is-active', diff <= 45);
+    });
   }
 
   setAngleIndex(idx) {
@@ -572,9 +505,15 @@ export class FrozenTurntableController {
     this.stopAuto();
     this.els.btnAuto.classList.add('is-active');
     this.els.btnAuto.setAttribute('aria-pressed', 'true');
-    this.autoTimer = setInterval(() => {
-      this.setAngleIndex(this.angleIndex + 1);
-    }, 1400);
+    if (this.isVideoOrbit) {
+      this.autoTimer = setInterval(() => {
+        this.setVideoOrbitDeg(this.orbitDeg + 3);
+      }, 40);
+    } else {
+      this.autoTimer = setInterval(() => {
+        this.setAngleIndex(this.angleIndex + 1);
+      }, 1450);
+    }
   }
 
   stopAuto() {
@@ -585,10 +524,6 @@ export class FrozenTurntableController {
     if (this.els?.btnAuto) {
       this.els.btnAuto.classList.remove('is-active');
       this.els.btnAuto.setAttribute('aria-pressed', 'false');
-    }
-    if (this.orbitRaf) {
-      cancelAnimationFrame(this.orbitRaf);
-      this.orbitRaf = null;
     }
   }
 }

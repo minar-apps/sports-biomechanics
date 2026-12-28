@@ -16,6 +16,19 @@ function buildRealPhasePhoto({ src, alt, badge, angleTag }) {
   `;
 }
 
+function buildPendingPhaseTile({ badge, angleTag, focusLabel }) {
+  return `
+    <div class="phase-pending-stage">
+      <span class="phase-photo-badge">${badge}</span>
+      <div class="phase-pending-center">
+        <span class="phase-pending-focus">${focusLabel}</span>
+        <span class="phase-pending-note">Real frame ready once action clip is added</span>
+      </div>
+      ${angleTag ? `<span class="phase-photo-angle">${angleTag}</span>` : ''}
+    </div>
+  `;
+}
+
 function buildPhotoBlueprint({ src, alt, footer, callouts }) {
   const pinMarkup = callouts
     .map((c) => {
@@ -98,11 +111,10 @@ export const SPORT_GUIDES = {
         cue: 'Land your back foot parallel to the crease while hips begin turning forward and shoulders stay coiled back.',
         mistake: 'Rotating hips and shoulders together ("mixed action") drains power and stresses the lower back.',
         drill: 'Pause-at-BFF walk-throughs keeping your back shoulder pointing down the pitch.',
-        mediaHtml: buildRealPhasePhoto({
-          src: './assets/guides/cricket-p2-backfoot.jpg',
-          alt: 'Real cricket fast bowler at back-foot contact',
+        mediaHtml: buildPendingPhaseTile({
           badge: '2 · BACK-FOOT',
           angleTag: 'Hip-Shoulder Sep.',
+          focusLabel: 'Back-Foot Contact & Hip Lead',
         }),
       },
       {
@@ -128,11 +140,10 @@ export const SPORT_GUIDES = {
         cue: 'Let your bowling arm sweep naturally across your front hip and stride straight toward the batter.',
         mistake: 'Cutting off the follow-through short strains the shoulder and drops consistency.',
         drill: 'Run-through finishes: carry momentum cleanly 3 steps past the pop crease.',
-        mediaHtml: buildRealPhasePhoto({
-          src: './assets/guides/cricket-p4-followthrough.jpg',
-          alt: 'Real cricket fast bowler in balanced follow-through',
+        mediaHtml: buildPendingPhaseTile({
           badge: '4 · FOLLOW-THROUGH',
           angleTag: 'Across Front Hip',
+          focusLabel: 'Full Balanced Follow-Through',
         }),
       },
     ],
@@ -270,11 +281,10 @@ export const SPORT_GUIDES = {
         cue: 'Snap your fingers softly downward into the rim and hold your gooseneck until the ball lands, staying balanced.',
         mistake: 'Dropping your shooting arm early ruins backspin and leaves shots short.',
         drill: 'Cookie-jar holds: freeze your follow-through on 20 straight free throws.',
-        mediaHtml: buildRealPhasePhoto({
-          src: './assets/guides/basketball-p4-followthrough.jpg',
-          alt: 'Real basketball shooter holding frozen gooseneck follow-through',
+        mediaHtml: buildPendingPhaseTile({
           badge: '4 · GOOSENECK',
           angleTag: 'Hold 1–2s',
+          focusLabel: 'Frozen Gooseneck & Soft Land',
         }),
       },
     ],
@@ -412,11 +422,10 @@ export const SPORT_GUIDES = {
         cue: 'Sweep your hitting arm cleanly across your body and absorb the landing softly on both bent knees well clear of the net.',
         mistake: 'Landing stiffly on one leg multiplies knee ACL stress and risks touching the net.',
         drill: 'Stick-landing spikes: land on two bent feet and freeze silently for 2 seconds.',
-        mediaHtml: buildRealPhasePhoto({
-          src: './assets/guides/volleyball-p4-landing.jpg',
-          alt: 'Real volleyball hitter completing spike follow-through and soft two-foot landing',
+        mediaHtml: buildPendingPhaseTile({
           badge: '4 · LANDING',
           angleTag: 'Soft 2-Foot Land',
+          focusLabel: 'Decelerate & Two-Foot Landing',
         }),
       },
     ],
@@ -554,11 +563,10 @@ export const SPORT_GUIDES = {
         cue: 'Drive your kicking leg cleanly toward the target and allow your momentum to hop gently onto your striking foot.',
         mistake: 'Stopping the swing at the ball robs distance and accuracy.',
         drill: 'Strike-and-hop reps: land softly 1 step forward on your kicking foot.',
-        mediaHtml: buildRealPhasePhoto({
-          src: './assets/guides/soccer-p4-followthrough.jpg',
-          alt: 'Real soccer striker in full power follow-through',
+        mediaHtml: buildPendingPhaseTile({
           badge: '4 · FOLLOW',
           angleTag: 'Swing Through',
+          focusLabel: 'Target Follow-Through & Hop Land',
         }),
       },
     ],
