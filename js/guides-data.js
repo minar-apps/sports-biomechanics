@@ -132,12 +132,12 @@ export const SPORT_GUIDES = {
       'Great shooters transfer lower-body rhythm smoothly into an aligned shooting pocket and high rainbow release. Compare the 3 elite NBA shooting blueprints below.',
     diagramSvg: buildPhotoBlueprint({
       src: './assets/guides/basketball-form.jpg',
-      alt: 'Real basketball player executing a mid-range jump shot release with biomechanical callouts',
+      alt: 'Real basketball player executing a textbook right-handed jump shot release with biomechanical callouts',
       footer: 'ONE-MOTION (CURRY) VS TWO-MOTION APEX (ALLEN / KD) · 48°–57° RELEASE',
       callouts: [
-        { num: '1', pinX: 300, pinY: 248, badgeX: 204, badgeY: 256, align: 'right', color: '#F5B942', title: 'VERTICAL LEG DRIVE', target: '115°–142° load → rise' },
-        { num: '2', pinX: 332, pinY: 132, badgeX: 204, badgeY: 132, align: 'right', color: '#5CE1C6', title: 'STACKED ELBOW', target: '90° set · ≤10° flare' },
-        { num: '3', pinX: 368, pinY: 74, badgeX: 446, badgeY: 78, align: 'left', color: '#5CE1C6', title: 'HIGH GOOSENECK', target: '48°–57° launch arc' },
+        { num: '1', pinX: 308, pinY: 238, badgeX: 204, badgeY: 248, align: 'right', color: '#F5B942', title: 'VERTICAL LEG DRIVE', target: '115°–142° load → rise' },
+        { num: '2', pinX: 336, pinY: 112, badgeX: 204, badgeY: 122, align: 'right', color: '#5CE1C6', title: 'STACKED ELBOW', target: '90° set · ≤10° flare' },
+        { num: '3', pinX: 376, pinY: 56, badgeX: 468, badgeY: 64, align: 'left', color: '#5CE1C6', title: 'HIGH GOOSENECK', target: '48°–57° launch arc' },
       ],
     }),
     steps: [
@@ -212,12 +212,12 @@ export const SPORT_GUIDES = {
       'Explosive spikes use a bow-and-arrow shoulder load exceeding 2,500°/s of internal rotation, while great passing freezes a flat rebound platform with zero arm swing.',
     diagramSvg: buildPhotoBlueprint({
       src: './assets/guides/volleyball-form.jpg',
-      alt: 'Real volleyball outside hitter airborne in power spike with biomechanical callouts',
+      alt: 'Real volleyball outside hitter airborne spiking above the net with biomechanical callouts',
       footer: 'PENULTIMATE BLOCK JUMP · BOW-AND-ARROW TORQUE · ≥122% CONTACT REACH',
       callouts: [
-        { num: '1', pinX: 294, pinY: 242, badgeX: 204, badgeY: 254, align: 'right', color: '#F5B942', title: 'EXPLOSIVE LIFT', target: '105°–135° plant load' },
-        { num: '2', pinX: 290, pinY: 146, badgeX: 204, badgeY: 142, align: 'right', color: '#5CE1C6', title: 'BOW & ARROW TORQUE', target: '30°–90° high draw' },
-        { num: '3', pinX: 344, pinY: 70, badgeX: 444, badgeY: 72, align: 'left', color: '#5CE1C6', title: 'PEAK CONTACT REACH', target: '160°+ full extension' },
+        { num: '1', pinX: 312, pinY: 274, badgeX: 204, badgeY: 278, align: 'right', color: '#F5B942', title: 'EXPLOSIVE LIFT', target: '105°–135° plant load' },
+        { num: '2', pinX: 344, pinY: 158, badgeX: 204, badgeY: 166, align: 'right', color: '#5CE1C6', title: 'CORE & GUIDE PULL', target: '30°–90° bow torque' },
+        { num: '3', pinX: 374, pinY: 36, badgeX: 204, badgeY: 56, align: 'right', color: '#5CE1C6', title: 'PEAK CONTACT REACH', target: '160°+ above net' },
       ],
     }),
     steps: [

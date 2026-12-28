@@ -6,6 +6,7 @@ import { SOCCER_SPORT } from './sports/soccer.js';
 import { SPORT_GUIDES } from './guides-data.js';
 import { PoseEngine } from './pose-engine.js';
 import { OverlayRenderer } from './renderer.js';
+import { Biomechanics3DViewer } from './viewer-3d.js';
 import { CameraManager, DrawingController, ClipExporter, SessionStore } from './video-tools.js';
 import { DemoPlayer } from './demo-generator.js';
 
@@ -99,6 +100,7 @@ const ui = {
   engineStatusText: $('engineStatusText'),
   tabAnalyze: $('tabAnalyze'),
   tabLive: $('tabLive'),
+  tabStudio3d: $('tabStudio3d'),
   tabSessions: $('tabSessions'),
   tabGuides: $('tabGuides'),
   sessionsCountBadge: $('sessionsCountBadge'),
@@ -120,7 +122,11 @@ const ui = {
   sourceVideo: $('sourceVideo'),
   videoFileInput: $('videoFileInput'),
   stageCanvas: $('stageCanvas'),
+  stage3DCanvas: $('stage3DCanvas'),
   stageTopBar: $('stageTopBar'),
+  viewModeControl: $('viewModeControl'),
+  orbitControlsBar: $('orbitControlsBar'),
+  btnOrbitSpin: $('btnOrbitSpin'),
   sourceBadgeDot: $('sourceBadgeDot'),
   sourceTitleText: $('sourceTitleText'),
   recordingIndicator: $('recordingIndicator'),
@@ -239,12 +245,18 @@ const demoCtx = demoCanvas.getContext('2d');
 
 const poseEngine = new PoseEngine();
 const renderer = new OverlayRenderer(ui.stageCanvas);
+const viewer3D = ui.stage3DCanvas
+  ? new Biomechanics3DViewer(ui.stage3DCanvas, {
+      onCameraChange: ({ preset, autoOrbit }) => syncOrbitPresetUI(preset, autoOrbit),
+    })
+  : null;
 const camera = new CameraManager();
 const demo = new DemoPlayer();
 const store = new SessionStore();
 
 const state = {
-  tab: 'analyze', // 'analyze' | 'live' | 'sessions' | 'guides'
+  tab: 'analyze', // 'analyze' | 'live' | 'studio3d' | 'sessions' | 'guides'
+  viewMode: '2d', // '2d' | '3d'
   sourceType: 'none', // 'none' | 'video' | 'demo' | 'live'
   sourceTitle: '',
   videoUrl: null,
@@ -432,6 +444,29 @@ function resetTrailsAndHistory() {
   state.trails = { wrist: [], head: [] };
   state.history = [];
   poseEngine.resetSmoother();
+  viewer3D?.resetTrail();
+}
+
+function syncOrbitPresetUI(preset, autoOrbit = false) {
+  if (!ui.orbitControlsBar) return;
+  ui.orbitControlsBar.querySelectorAll('[data-orbit-preset]').forEach((b) => {
+    b.classList.toggle('is-active', !autoOrbit && b.dataset.orbitPreset === preset);
+  });
+  if (ui.btnOrbitSpin) {
+    ui.btnOrbitSpin.classList.toggle('is-active', Boolean(autoOrbit));
+  }
+}
+
+function setViewMode(mode) {
+  const next = mode === '3d' && viewer3D ? '3d' : '2d';
+  state.viewMode = next;
+  if (ui.viewModeControl) {
+    ui.viewModeControl.querySelectorAll('[data-view-mode]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.viewMode === next);
+    });
+  }
+  syncWorkspaceVisibility();
+  renderCurrentFrame();
 }
 
 function syncSubjectLockUI() {
@@ -565,7 +600,17 @@ function renderCurrentFrame() {
     },
   };
 
-  renderer.render(renderPayload);
+  if (state.viewMode === '3d' && viewer3D && state.sourceType !== 'none') {
+    const aspectRatio = width > 0 && height > 0 ? width / height : 16 / 9;
+    viewer3D.render({
+      landmarks: state.lastLandmarks,
+      worldLandmarks: state.lastWorldLandmarks,
+      analysis: state.lastAnalysis,
+      options: { ...renderPayload.options, aspectRatio },
+    });
+  } else {
+    renderer.render(renderPayload);
+  }
 
   // Mirror onto the strict 9:16 or 16:9 offscreen recording canvas when recording
   if (state.recorder && state.exportRenderer) {
@@ -1045,6 +1090,8 @@ function startLoop() {
           renderCurrentFrame();
         }
         updateTimelineUI();
+      } else if (state.viewMode === '3d' && viewer3D) {
+        renderCurrentFrame();
       }
     }
 
@@ -1070,6 +1117,7 @@ function findCachedScannedFrame(timeSec) {
 function syncWorkspaceVisibility() {
   const isAnalyzeTab = state.tab === 'analyze';
   const isLiveTab = state.tab === 'live';
+  const isStudio3dTab = state.tab === 'studio3d';
   const isSessionsTab = state.tab === 'sessions';
   const isGuidesTab = state.tab === 'guides';
 
@@ -1079,20 +1127,26 @@ function syncWorkspaceVisibility() {
 
   const hasAnalyzeSource = state.sourceType === 'video' || state.sourceType === 'demo';
   const hasLiveSource = state.sourceType === 'live';
+  const hasAnySource = hasAnalyzeSource || hasLiveSource;
+  const show3D = hasAnySource && state.viewMode === '3d' && Boolean(viewer3D);
 
   ui.stageCard.classList.toggle('is-idle', state.sourceType === 'none');
-  ui.emptyStateOverlay.hidden = !(isAnalyzeTab && !hasAnalyzeSource);
+  ui.emptyStateOverlay.hidden = !((isAnalyzeTab || isStudio3dTab) && !hasAnalyzeSource);
   ui.liveIdleOverlay.hidden = !(isLiveTab && !hasLiveSource);
 
-  ui.stageTopBar.hidden = !(hasAnalyzeSource || hasLiveSource);
+  if (ui.stageCanvas) ui.stageCanvas.hidden = show3D;
+  if (ui.stage3DCanvas) ui.stage3DCanvas.hidden = !show3D;
+  if (ui.orbitControlsBar) ui.orbitControlsBar.hidden = !show3D;
+
+  ui.stageTopBar.hidden = !hasAnySource;
   ui.sourceBadgeDot.classList.toggle('is-live', hasLiveSource);
   ui.btnReplaceVideo.hidden = state.sourceType !== 'video';
-  ui.btnExitSource.hidden = !(hasAnalyzeSource || hasLiveSource);
+  ui.btnExitSource.hidden = !hasAnySource;
   syncSubjectLockUI();
 
   ui.liveControlsBar.hidden = !hasLiveSource;
   ui.playbackCard.hidden = !hasAnalyzeSource;
-  ui.drawingCard.hidden = !hasAnalyzeSource;
+  ui.drawingCard.hidden = !hasAnalyzeSource || show3D;
   ui.exportCard.hidden = !hasAnalyzeSource;
   ui.btnAutoScan.hidden = state.sourceType !== 'video';
 
@@ -1192,6 +1246,7 @@ function switchSport(sportId, { closeDemo = true } = {}) {
   const allowed = ['cricket', 'basketball', 'volleyball', 'soccer'];
   const next = allowed.includes(sportId) ? sportId : 'cricket';
   const changed = state.sport !== next;
+  const wasStudio3dDemo = closeDemo && changed && state.tab === 'studio3d' && state.sourceType === 'demo';
   if (closeDemo && changed && state.sourceType === 'demo') {
     closeActiveSource({ keepTab: true });
   }
@@ -1209,6 +1264,11 @@ function switchSport(sportId, { closeDemo = true } = {}) {
     ui.workspaceView.classList.remove('is-entering');
     void ui.workspaceView.offsetWidth;
     ui.workspaceView.classList.add('is-entering');
+  }
+  if (wasStudio3dDemo) {
+    const copy = SPORT_UI_COPY[next] || SPORT_UI_COPY.cricket;
+    loadDemo(copy.demoPrimary.id, { openIn3D: true });
+    return;
   }
   reanalyzeCurrentFrame();
 }
@@ -1307,9 +1367,10 @@ function buildDemoSummary() {
   renderSessionSummary(summary);
 }
 
-function loadDemo(demoId) {
+function loadDemo(demoId, { openIn3D = false } = {}) {
   closeActiveSource({ keepTab: false });
-  switchTab('analyze', { keepSource: true });
+  switchTab(openIn3D ? 'studio3d' : 'analyze', { keepSource: true });
+  setViewMode(openIn3D ? '3d' : '2d');
 
   demo.load(demoId);
   const meta = demo.getMeta();
@@ -1639,7 +1700,8 @@ function handleSaveSnapshot() {
   const analysisPayload = state.lastAnalysis
     ? { ...state.lastAnalysis, score: state.lastAnalysis.overallScore }
     : null;
-  const result = ClipExporter.exportSnapshotPNG(ui.stageCanvas, analysisPayload, {
+  const activeCanvas = state.viewMode === '3d' && ui.stage3DCanvas ? ui.stage3DCanvas : ui.stageCanvas;
+  const result = ClipExporter.exportSnapshotPNG(activeCanvas, analysisPayload, {
     sport: state.sport,
     sportName: getSportName(),
     title: `FormLab ${getSportName()} Biomechanics`,
@@ -1827,7 +1889,10 @@ function renderFormGuides(sportId = activeGuideSport) {
             <p class="archetype-copy"><strong>Best for:</strong> ${escapeHtml(p.bestFor)}</p>
             <p class="archetype-copy"><strong>Coaching cue:</strong> ${escapeHtml(p.cue)}</p>
             <div class="metric-drill-box"><strong>Drill:</strong> ${escapeHtml(p.drill)}</div>
-            <button type="button" class="action-btn btn-primary-soft archetype-demo-btn" data-launch-demo="${escapeHtml(p.demoId)}">Try Matching Live Demo</button>
+            <div class="archetype-actions-row">
+              <button type="button" class="action-btn btn-primary-soft archetype-demo-btn" data-launch-demo="${escapeHtml(p.demoId)}">Live Demo</button>
+              <button type="button" class="action-btn archetype-demo-btn" data-launch-demo-3d="${escapeHtml(p.demoId)}">3D Orbit</button>
+            </div>
           </article>`
         )
         .join('')}
@@ -1847,6 +1912,16 @@ function switchTab(tab, { keepSource = false } = {}) {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', String(active));
   });
+  if (tab === 'studio3d') {
+    setViewMode('3d');
+    if (!keepSource && state.sourceType === 'none') {
+      const copy = SPORT_UI_COPY[state.sport] || SPORT_UI_COPY.cricket;
+      loadDemo(copy.demoPrimary.id, { openIn3D: true });
+      return;
+    }
+  } else if (tab === 'analyze' && !keepSource && state.viewMode === '3d') {
+    setViewMode('2d');
+  }
   syncWorkspaceVisibility();
   if (tab === 'sessions') refreshSessionsUI();
   if (tab === 'guides') renderFormGuides(activeGuideSport || state.sport);
@@ -1896,9 +1971,43 @@ function bindEvents() {
   }
   if (ui.guidesContent) {
     ui.guidesContent.addEventListener('click', (e) => {
+      const btn3d = e.target.closest('[data-launch-demo-3d]');
+      if (btn3d) {
+        loadDemo(btn3d.dataset.launchDemo3d, { openIn3D: true });
+        return;
+      }
       const btn = e.target.closest('[data-launch-demo]');
       if (!btn) return;
       loadDemo(btn.dataset.launchDemo);
+    });
+  }
+
+  // 2D Video / 3D Orbit view toggle inside stage
+  if (ui.viewModeControl) {
+    ui.viewModeControl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-view-mode]');
+      if (!btn) return;
+      setViewMode(btn.dataset.viewMode);
+      if (btn.dataset.viewMode === '3d') {
+        showToast('3D Orbit active — drag anywhere to rotate 360° or tap camera presets');
+      }
+    });
+  }
+
+  // 3D Orbit camera preset pills & Auto-Spin
+  if (ui.orbitControlsBar) {
+    ui.orbitControlsBar.addEventListener('click', (e) => {
+      const spinBtn = e.target.closest('[data-orbit-spin]');
+      if (spinBtn && viewer3D) {
+        viewer3D.toggleAutoOrbit();
+        renderCurrentFrame();
+        return;
+      }
+      const presetBtn = e.target.closest('[data-orbit-preset]');
+      if (presetBtn && viewer3D) {
+        viewer3D.setPreset(presetBtn.dataset.orbitPreset);
+        renderCurrentFrame();
+      }
     });
   }
 

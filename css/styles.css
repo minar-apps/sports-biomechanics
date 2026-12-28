@@ -2967,3 +2967,228 @@ button:disabled {
   height: 100%;
   pointer-events: none;
 }
+
+/* ==========================================================================
+   FormLab v3.2 — Elegant Unified Top Bar, Studio Ribbon & 360° 3D Orbit UI
+   ========================================================================== */
+
+.header-inner {
+  padding: 9px 20px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.primary-nav {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.nav-tabs {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3.5px;
+  gap: 3px;
+  box-shadow: var(--well-shadow);
+}
+
+.nav-tab {
+  border-radius: 999px;
+  padding: 6.5px 14px;
+  font-size: 13px;
+  gap: 6px;
+}
+
+.nav-tab.is-active {
+  background: var(--surface-elevated);
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Unified Studio Ribbon (Sport + Setup in one clean card) */
+.studio-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 11px 16px;
+  box-shadow: var(--rim-highlight), var(--shadow-sm);
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.studio-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.studio-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.studio-config-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.studio-bar .camera-tip-bar {
+  margin-top: 0;
+  padding-top: 8px;
+}
+
+/* Stage 2D / 3D Orbit Switcher */
+.stage-view-toggle {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(13, 17, 23, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--stage-border);
+  gap: 2px;
+}
+
+.stage-view-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94A3B8;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.stage-view-btn:hover:not(.is-active) {
+  color: #F8FAFC;
+}
+
+.stage-view-btn.is-active {
+  background: #5CE1C6;
+  color: #071614;
+  box-shadow: 0 2px 12px rgba(92, 225, 198, 0.35);
+}
+
+/* Floating 3D Orbit Camera Presets Bar */
+.orbit-controls-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(11, 15, 20, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.orbit-controls-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.orbit-pill {
+  padding: 5.5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #CBD5E1;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.orbit-pill:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+}
+
+.orbit-pill.is-active {
+  background: rgba(92, 225, 198, 0.22);
+  color: #5CE1C6;
+  box-shadow: inset 0 0 0 1px rgba(92, 225, 198, 0.45);
+}
+
+.stage-3d-canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+.archetype-actions-row {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Responsive refinements for unified top bar */
+@media (max-width: 1120px) {
+  .header-inner {
+    grid-template-columns: auto auto;
+    row-gap: 8px;
+  }
+
+  .primary-nav {
+    grid-column: 1 / -1;
+    order: 3;
+    justify-content: center;
+  }
+
+  .studio-divider {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .header-inner {
+    padding: 9px 14px;
+  }
+
+  .nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    border-radius: 14px;
+    padding: 3px;
+  }
+
+  .nav-tab {
+    border-radius: 10px;
+    padding: 6px 2px;
+    font-size: 10px;
+  }
+
+  .stage-top-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .stage-view-toggle {
+    order: 3;
+    margin-inline: auto;
+  }
+
+  .studio-bar {
+    padding: 10px 12px;
+  }
+}

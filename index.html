@@ -7,16 +7,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FormLab">
-  <meta name="description" content="Live and slow-motion cricket, basketball, volleyball & soccer biomechanics analyzer with stick-skeleton tracking, joint angles, pro form blueprints, and instant coaching fixes.">
+  <meta name="description" content="Live, slow-motion, and 360° 3D cricket, basketball, volleyball & soccer biomechanics analyzer with stick-skeleton tracking, joint angles, pro form blueprints, and instant coaching fixes.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="FormLab — 4-Sport AI Biomechanics">
-  <meta property="og:description" content="Live & slow-motion stick-skeleton coaching for Cricket, Basketball, Volleyball & Soccer with pro form blueprints — 100% private in your browser.">
+  <meta property="og:title" content="FormLab — 4-Sport AI Biomechanics &amp; 3D Studio">
+  <meta property="og:description" content="Live, slow-motion & 360° 3D stick-skeleton coaching for Cricket, Basketball, Volleyball & Soccer — 100% private in your browser.">
   <meta property="og:image" content="https://minar-apps.github.io/sports-biomechanics/icons/og-thumbnail.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="FormLab — 4-Sport AI Biomechanics">
-  <meta name="twitter:description" content="Stick-skeleton tracking, joint angles & pro form guides for Cricket, Basketball, Volleyball & Soccer.">
+  <meta name="twitter:description" content="360° 3D biomechanics, stick-skeleton tracking, joint angles & pro form guides for Cricket, Basketball, Volleyball & Soccer.">
   <meta name="twitter:image" content="https://minar-apps.github.io/sports-biomechanics/icons/og-thumbnail.png">
   <title>FormLab — Sports Biomechanics</title>
   <link rel="manifest" href="./manifest.json">
@@ -39,7 +39,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Sticky Frosted Pavilion Header -->
+    <!-- Elegant Unified Frosted Top Navigation Bar -->
     <header class="app-header">
       <div class="header-inner">
         <div class="brand">
@@ -70,52 +70,45 @@
           </div>
         </div>
 
-        <div class="header-controls">
-          <!-- Sport Switcher -->
-          <div class="sport-switcher" id="sportSwitcher" role="group" aria-label="Sport selection">
-            <button type="button" class="sport-pill is-active" data-sport="cricket" aria-pressed="true">
-              <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
-                <path d="M5.4 5.2C7.4 7.1 7.4 10.9 5.4 12.8M12.6 5.2C10.6 7.1 10.6 10.9 12.6 12.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.8 1.6"/>
-              </svg>
-              <span>Cricket</span>
+        <!-- Center Floating Pill Navigation -->
+        <nav class="primary-nav" aria-label="Primary sections">
+          <div class="nav-tabs" role="tablist">
+            <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-tab="analyze" id="tabAnalyze">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.8" stroke="currentColor" stroke-width="1.55"/><path d="M8.6 7.5L13.1 10L8.6 12.5V7.5Z" fill="currentColor"/></svg>
+              <span>Analyze</span>
             </button>
-            <button type="button" class="sport-pill" data-sport="basketball" aria-pressed="false">
-              <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
-                <path d="M2.8 9H15.2M9 2.8V15.2M4.6 4.6C6.8 6.8 6.8 11.2 4.6 13.4M13.4 4.6C11.2 6.8 11.2 11.2 13.4 13.4" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>
-              </svg>
-              <span>Basketball</span>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="live" id="tabLive">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.8" fill="currentColor"/><path d="M5.6 6.2A6.3 6.3 0 0 0 5.6 13.8M14.4 6.2A6.3 6.3 0 0 1 14.4 13.8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
+              <span>Live</span>
             </button>
-            <button type="button" class="sport-pill" data-sport="volleyball" aria-pressed="false">
-              <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
-                <path d="M9 2.8C9 6.6 11.4 9 15.2 9M4.2 13.2C6.8 10.6 9.6 9.6 14.4 12.2M4.2 5C6.8 7.6 6.2 11.6 4.6 13.5" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>
-              </svg>
-              <span>Volleyball</span>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="studio3d" id="tabStudio3d">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.8L16.2 6.4V13.6L10 17.2L3.8 13.6V6.4L10 2.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 10L16.2 6.4M10 10L3.8 6.4M10 10V17.2" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+              <span>3D Studio</span>
             </button>
-            <button type="button" class="sport-pill" data-sport="soccer" aria-pressed="false">
-              <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
-                <polygon points="9,6.2 11.7,8.1 10.7,11.2 7.3,11.2 6.3,8.1" stroke="currentColor" stroke-width="1.15" fill="none" stroke-linejoin="round"/>
-              </svg>
-              <span>Soccer</span>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="guides" id="tabGuides">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 5.2C4 4.4 4.7 3.8 5.6 3.8H10V16.2H5.6C4.7 16.2 4 15.6 4 14.8V5.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 5.2C16 4.4 15.3 3.8 14.4 3.8H10V16.2H14.4C15.3 16.2 16 15.6 16 14.8V5.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+              <span>Guides</span>
+            </button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="sessions" id="tabSessions">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="4" y="3.8" width="12" height="12.4" rx="2.4" stroke="currentColor" stroke-width="1.55"/><path d="M7.2 8.2H12.8M7.2 11.4H11" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
+              <span>Sessions</span>
+              <span id="sessionsCountBadge" class="tab-badge" hidden>0</span>
             </button>
           </div>
+        </nav>
 
-          <!-- Tracking Quality Toggle -->
+        <!-- Right Compact Utility Cluster -->
+        <div class="header-controls">
           <div class="segmented-control quality-control" role="group" aria-label="Tracking quality">
             <button type="button" class="seg-btn is-active" data-quality="lite" title="Faster tracking, great for phones">Fast</button>
-            <button type="button" class="seg-btn" data-quality="full" title="Higher accuracy joint tracking">Accurate</button>
+            <button type="button" class="seg-btn" data-quality="full" title="Higher accuracy joint tracking">Pro</button>
           </div>
 
-          <!-- AI Engine Status Pill -->
           <div id="engineStatusPill" class="status-pill status-loading" role="status" aria-live="polite">
             <span class="status-dot"></span>
             <span id="engineStatusText">Loading AI…</span>
           </div>
 
-          <!-- Soft Theme Toggle (Light / Dark) -->
           <button type="button" id="btnThemeToggle" class="theme-toggle-btn" aria-label="Switch color theme" title="Toggle light or dark mode">
             <svg class="theme-icon icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6"/>
@@ -127,76 +120,90 @@
           </button>
         </div>
       </div>
-
-      <!-- Primary Navigation Tabs -->
-      <nav class="primary-nav" aria-label="Primary sections">
-        <div class="nav-tabs" role="tablist">
-          <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-tab="analyze" id="tabAnalyze">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.8" stroke="currentColor" stroke-width="1.55"/><path d="M8.6 7.5L13.1 10L8.6 12.5V7.5Z" fill="currentColor"/></svg>
-            <span>Analyze Video</span>
-          </button>
-          <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="live" id="tabLive">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.8" fill="currentColor"/><path d="M5.6 6.2A6.3 6.3 0 0 0 5.6 13.8M14.4 6.2A6.3 6.3 0 0 1 14.4 13.8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
-            <span>Live Camera</span>
-          </button>
-          <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="sessions" id="tabSessions">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="4" y="3.8" width="12" height="12.4" rx="2.4" stroke="currentColor" stroke-width="1.55"/><path d="M7.2 8.2H12.8M7.2 11.4H11" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
-            <span>Saved Sessions</span>
-            <span id="sessionsCountBadge" class="tab-badge" hidden>0</span>
-          </button>
-          <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="guides" id="tabGuides">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 5.2C4 4.4 4.7 3.8 5.6 3.8H10V16.2H5.6C4.7 16.2 4 15.6 4 14.8V5.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 5.2C16 4.4 15.3 3.8 14.4 3.8H10V16.2H14.4C15.3 16.2 16 15.6 16 14.8V5.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-            <span>Form Guides</span>
-          </button>
-        </div>
-      </nav>
     </header>
 
     <!-- Main Content -->
     <main class="app-main">
-      <!-- Analyze & Live Workspace -->
+      <!-- Analyze, Live & 3D Studio Workspace -->
       <section id="workspaceView" class="workspace-view">
-        <!-- Sport Configuration Strip -->
-        <div class="config-card">
-          <div class="config-row">
-            <div class="config-group">
-              <span class="config-label">Action</span>
-              <div class="segmented-control" id="modeControl" role="group" aria-label="Cricket action">
-                <button type="button" class="seg-btn is-active" data-mode="bowling">Bowling</button>
-                <button type="button" class="seg-btn" data-mode="batting">Batting</button>
+        <!-- Clean Unified Sport & Setup Ribbon -->
+        <div class="studio-bar">
+          <div class="studio-bar-top">
+            <!-- Sport Selector Pills -->
+            <div class="sport-switcher" id="sportSwitcher" role="group" aria-label="Sport selection">
+              <button type="button" class="sport-pill is-active" data-sport="cricket" aria-pressed="true">
+                <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M5.4 5.2C7.4 7.1 7.4 10.9 5.4 12.8M12.6 5.2C10.6 7.1 10.6 10.9 12.6 12.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.8 1.6"/>
+                </svg>
+                <span>Cricket</span>
+              </button>
+              <button type="button" class="sport-pill" data-sport="basketball" aria-pressed="false">
+                <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M2.8 9H15.2M9 2.8V15.2M4.6 4.6C6.8 6.8 6.8 11.2 4.6 13.4M13.4 4.6C11.2 6.8 11.2 11.2 13.4 13.4" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>
+                </svg>
+                <span>Basketball</span>
+              </button>
+              <button type="button" class="sport-pill" data-sport="volleyball" aria-pressed="false">
+                <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M9 2.8C9 6.6 11.4 9 15.2 9M4.2 13.2C6.8 10.6 9.6 9.6 14.4 12.2M4.2 5C6.8 7.6 6.2 11.6 4.6 13.5" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>
+                </svg>
+                <span>Volleyball</span>
+              </button>
+              <button type="button" class="sport-pill" data-sport="soccer" aria-pressed="false">
+                <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
+                  <polygon points="9,6.2 11.7,8.1 10.7,11.2 7.3,11.2 6.3,8.1" stroke="currentColor" stroke-width="1.15" fill="none" stroke-linejoin="round"/>
+                </svg>
+                <span>Soccer</span>
+              </button>
+            </div>
+
+            <div class="studio-divider" aria-hidden="true"></div>
+
+            <!-- Action, Style, Hand, Camera Angle, Format -->
+            <div class="studio-config-row">
+              <div class="config-group">
+                <span class="config-label">Action</span>
+                <div class="segmented-control" id="modeControl" role="group" aria-label="Cricket action">
+                  <button type="button" class="seg-btn is-active" data-mode="bowling">Bowling</button>
+                  <button type="button" class="seg-btn" data-mode="batting">Batting</button>
+                </div>
               </div>
-            </div>
 
-            <div class="config-group config-select-group">
-              <label class="config-label" for="subModeSelect">Style</label>
-              <select id="subModeSelect" class="ios-select" aria-label="Action style">
-                <option value="fast">Fast / Medium</option>
-                <option value="spin">Spin</option>
-              </select>
-            </div>
-
-            <div class="config-group">
-              <span class="config-label">Hand</span>
-              <div class="segmented-control" id="handednessControl" role="group" aria-label="Handedness">
-                <button type="button" class="seg-btn is-active" data-hand="right">Right-Handed</button>
-                <button type="button" class="seg-btn" data-hand="left">Left-Handed</button>
+              <div class="config-group config-select-group">
+                <label class="config-label" for="subModeSelect">Style</label>
+                <select id="subModeSelect" class="ios-select" aria-label="Action style">
+                  <option value="fast">Fast / Medium</option>
+                  <option value="spin">Spin</option>
+                </select>
               </div>
-            </div>
 
-            <div class="config-group">
-              <span class="config-label">Camera Angle</span>
-              <div class="segmented-control" id="cameraAngleControl" role="group" aria-label="Camera angle">
-                <button type="button" class="seg-btn is-active" data-angle="side">Side-On</button>
-                <button type="button" class="seg-btn" data-angle="front">Front / Back-On</button>
+              <div class="config-group">
+                <span class="config-label">Hand</span>
+                <div class="segmented-control" id="handednessControl" role="group" aria-label="Handedness">
+                  <button type="button" class="seg-btn is-active" data-hand="right">Right</button>
+                  <button type="button" class="seg-btn" data-hand="left">Left</button>
+                </div>
               </div>
-            </div>
 
-            <div class="config-group">
-              <span class="config-label">Format</span>
-              <div class="segmented-control" id="formatControl" role="group" aria-label="Video and export format">
-                <button type="button" class="seg-btn is-active" data-format="auto" title="Auto-detect 9:16 vertical or 16:9 widescreen">Auto</button>
-                <button type="button" class="seg-btn" data-format="9:16" title="Strict 9:16 vertical stage &amp; export">9:16</button>
-                <button type="button" class="seg-btn" data-format="16:9" title="Strict 16:9 widescreen stage &amp; export">16:9</button>
+              <div class="config-group">
+                <span class="config-label">Angle</span>
+                <div class="segmented-control" id="cameraAngleControl" role="group" aria-label="Camera angle">
+                  <button type="button" class="seg-btn is-active" data-angle="side">Side-On</button>
+                  <button type="button" class="seg-btn" data-angle="front">Front</button>
+                </div>
+              </div>
+
+              <div class="config-group">
+                <span class="config-label">Format</span>
+                <div class="segmented-control" id="formatControl" role="group" aria-label="Video and export format">
+                  <button type="button" class="seg-btn is-active" data-format="auto" title="Auto-detect 9:16 vertical or 16:9 widescreen">Auto</button>
+                  <button type="button" class="seg-btn" data-format="9:16" title="Strict 9:16 vertical stage &amp; export">9:16</button>
+                  <button type="button" class="seg-btn" data-format="16:9" title="Strict 16:9 widescreen stage &amp; export">16:9</button>
+                </div>
               </div>
             </div>
           </div>
@@ -209,7 +216,7 @@
 
         <!-- Two-Column Workspace Grid -->
         <div class="workspace-grid">
-          <!-- Left Column: Video/Camera Cinema Stage & Controls -->
+          <!-- Left Column: Video/Camera/3D Cinema Stage & Controls -->
           <div class="stage-column">
             <!-- Cinema Stage -->
             <div class="stage-card is-idle aspect-16-9" id="stageCard">
@@ -217,6 +224,7 @@
               <input type="file" id="videoFileInput" class="hidden-media" accept="video/*">
 
               <canvas id="stageCanvas" class="stage-canvas" width="960" height="540"></canvas>
+              <canvas id="stage3DCanvas" class="stage-canvas stage-3d-canvas" width="960" height="540" hidden></canvas>
 
               <!-- Floating Top Bar Inside Stage (when active) -->
               <div class="stage-top-bar" id="stageTopBar" hidden>
@@ -224,15 +232,32 @@
                   <span class="source-badge-dot" id="sourceBadgeDot"></span>
                   <span id="sourceTitleText">Ready</span>
                 </div>
+
+                <!-- 2D Video / 3D Orbit View Toggle -->
+                <div class="stage-view-toggle" id="viewModeControl" role="group" aria-label="2D or 3D view">
+                  <button type="button" class="stage-view-btn is-active" data-view-mode="2d">2D Video</button>
+                  <button type="button" class="stage-view-btn" data-view-mode="3d">3D Orbit</button>
+                </div>
+
                 <div class="stage-top-actions">
                   <div class="recording-indicator" id="recordingIndicator" hidden>
                     <span class="rec-dot"></span>
                     <span id="recordingTimer">00:00</span>
                   </div>
-                  <button type="button" class="stage-mini-btn is-locked" id="btnResetSubjectLock" hidden title="Tap to clear athlete tracking lock">Athlete Locked · Reset</button>
+                  <button type="button" class="stage-mini-btn is-locked" id="btnResetSubjectLock" hidden title="Tap to clear athlete tracking lock">Locked · Reset</button>
                   <button type="button" class="stage-mini-btn" id="btnReplaceVideo" hidden>Change Video</button>
                   <button type="button" class="stage-mini-btn" id="btnExitSource" hidden>Close</button>
                 </div>
+              </div>
+
+              <!-- Floating 3D Orbit Camera Presets Bar (visible when 3D Orbit is active) -->
+              <div class="orbit-controls-bar" id="orbitControlsBar" hidden role="group" aria-label="3D camera angles">
+                <button type="button" class="orbit-pill is-active" data-orbit-preset="iso">3/4 Pro</button>
+                <button type="button" class="orbit-pill" data-orbit-preset="side">Side</button>
+                <button type="button" class="orbit-pill" data-orbit-preset="front">Front</button>
+                <button type="button" class="orbit-pill" data-orbit-preset="back">Back</button>
+                <button type="button" class="orbit-pill" data-orbit-preset="top">Top</button>
+                <button type="button" class="orbit-pill" id="btnOrbitSpin" data-orbit-spin="toggle">Auto-Spin</button>
               </div>
 
               <!-- Empty State Overlay (Analyze Video) -->
@@ -248,7 +273,7 @@
                     <span class="orb-micro-label"><span class="orb-live-dot"></span>FORMLAB ENGINE</span>
                   </div>
                   <h2 class="empty-title" id="emptyTitle">Analyze Your Cricket Action</h2>
-                  <p class="empty-desc" id="emptyDesc">Upload a slow-motion clip, point your live camera, or explore a built-in demo for stick-line tracking, joint angles, and instant coaching cues.</p>
+                  <p class="empty-desc" id="emptyDesc">Upload a slow-motion clip, point your live camera, or explore a built-in demo in 2D or interactive 360° 3D.</p>
 
                   <div class="empty-actions-grid">
                     <button type="button" class="hero-btn hero-btn-primary" id="btnUploadVideo">
@@ -470,7 +495,7 @@
                     <span class="phase-label">Phase</span>
                     <span class="phase-badge" id="phaseBadge">Waiting for clip</span>
                   </div>
-                  <p class="score-summary-line" id="scoreSummaryLine">Load a video, start your camera, or run a demo to see live coaching feedback.</p>
+                  <p class="score-summary-line" id="scoreSummaryLine">Load a video, start your camera, or explore 3D Studio to see live coaching feedback.</p>
                 </div>
               </div>
 
@@ -505,7 +530,7 @@
                 </div>
               </div>
 
-              <!-- Sport-Specific Highlight Telemetry Banner (ICC Elbow for Cricket / Shot Arc for Basketball) -->
+              <!-- Sport-Specific Highlight Telemetry Banner -->
               <div class="icc-elbow-banner" id="iccElbowBanner" hidden>
                 <div class="icc-elbow-left">
                   <span class="icc-tag" id="iccElbowTag">ICC Elbow Rule</span>
@@ -591,7 +616,7 @@
           </div>
           <h3>No saved sessions yet</h3>
           <p>After analyzing a video, demo, or live session, tap <strong>Save Session</strong> to keep a local record with a snapshot and priority fixes.</p>
-          <button type="button" class="action-btn btn-primary" id="btnGoAnalyze">Go to Analyze Video</button>
+          <button type="button" class="action-btn btn-primary" id="btnGoAnalyze">Go to Analyze</button>
         </div>
 
         <div id="sessionsGrid" class="sessions-grid"></div>
@@ -603,7 +628,7 @@
           <div>
             <span class="telemetry-micro-label">KINETIC CHAIN &amp; PRO ARCHETYPES</span>
             <h2 class="sessions-title">Form Guides &amp; Biomechanics Blueprints</h2>
-            <p class="sessions-subtitle">Study numbered 1-2-3 sequencing, ideal joint angles, and how elite athletes achieve repeatability — then jump straight into a matching live demo.</p>
+            <p class="sessions-subtitle">Study numbered 1-2-3 sequencing, ideal joint angles, and how elite athletes achieve repeatability — then inspect the action in 360° 3D or live demo.</p>
           </div>
           <div class="guides-sport-pills" id="guidesSportPills" role="group" aria-label="Guide sport filter">
             <button type="button" class="sport-pill is-active" data-guide-sport="cricket">Cricket</button>
