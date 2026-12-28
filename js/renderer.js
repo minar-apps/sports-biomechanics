@@ -471,6 +471,10 @@ export class OverlayRenderer {
     const helperText = isFrontOrBack
       ? opts.sport === 'basketball'
         ? 'Front/Back-On: align center line with the hoop'
+        : opts.sport === 'volleyball'
+        ? 'Front/Back-On: align center line with the net & court'
+        : opts.sport === 'soccer'
+        ? 'Front/Back-On: align center line with the ball & goal'
         : 'Front/Back-On: align center line with stumps'
       : 'Side-On: keep full body head-to-feet inside frame';
     const fontSize = Math.max(11, Math.min(13, Math.round(dw * 0.02)));

@@ -1,6 +1,9 @@
 import { LANDMARKS, SportRegistry } from './biomechanics-core.js';
 import { CRICKET_SPORT } from './sports/cricket.js';
 import { BASKETBALL_SPORT } from './sports/basketball.js';
+import { VOLLEYBALL_SPORT } from './sports/volleyball.js';
+import { SOCCER_SPORT } from './sports/soccer.js';
+import { SPORT_GUIDES } from './guides-data.js';
 import { PoseEngine } from './pose-engine.js';
 import { OverlayRenderer } from './renderer.js';
 import { CameraManager, DrawingController, ClipExporter, SessionStore } from './video-tools.js';
@@ -43,6 +46,42 @@ const SPORT_UI_COPY = {
     playerPlaceholder: 'e.g., Omar — Shooting Lab',
     notePlaceholder: 'e.g., Higher elbow finish and softer gooseneck hold',
   },
+  volleyball: {
+    subtitle: 'Volleyball Biomechanics',
+    emptyTitle: 'Analyze Your Volleyball Form',
+    emptyDesc:
+      'Upload a spike, jump serve, or forearm pass clip — or launch a built-in demo to track bow-and-arrow draw, contact reach, and platform lock.',
+    demoPrimary: {
+      id: 'volleyball-spike',
+      label: 'Spike Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.55"/><path d="M10 3.5C10 7.4 12.6 10 16.5 10M4.8 14.2C7.4 11.4 10.6 10.2 15.6 13M4.8 5.6C7.6 8.2 7 12.2 5.2 14.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+    },
+    demoSecondary: {
+      id: 'volleyball-pass',
+      label: 'Forearm Pass Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 13L10 8.5L16.5 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="5.5" r="2" fill="currentColor"/></svg>`,
+    },
+    playerPlaceholder: 'e.g., Amina — Outside Hitter',
+    notePlaceholder: 'e.g., High bow draw & crisp downward snap',
+  },
+  soccer: {
+    subtitle: 'Soccer Biomechanics',
+    emptyTitle: 'Analyze Your Soccer Strike',
+    emptyDesc:
+      'Upload a shot, free kick, or passing clip — or run a demo to track plant-foot knee flex, backswing whip, and chest-over-ball lean.',
+    demoPrimary: {
+      id: 'soccer-instep',
+      label: 'Instep Drive Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.55"/><polygon points="10,7 12.8,9 11.7,12.3 8.3,12.3 7.2,9" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/></svg>`,
+    },
+    demoSecondary: {
+      id: 'soccer-finesse',
+      label: 'Finesse Curl Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 14.5C7 5.5 13.5 5.5 16.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13.8 9.8H16.8V6.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    },
+    playerPlaceholder: 'e.g., Tariq — Finishing Drill',
+    notePlaceholder: 'e.g., Braced 140° plant knee and chest over ball',
+  },
 };
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 41;
@@ -61,10 +100,14 @@ const ui = {
   tabAnalyze: $('tabAnalyze'),
   tabLive: $('tabLive'),
   tabSessions: $('tabSessions'),
+  tabGuides: $('tabGuides'),
   sessionsCountBadge: $('sessionsCountBadge'),
 
   workspaceView: $('workspaceView'),
   sessionsView: $('sessionsView'),
+  guidesView: $('guidesView'),
+  guidesSportPills: $('guidesSportPills'),
+  guidesContent: $('guidesContent'),
 
   modeControl: $('modeControl'),
   subModeSelect: $('subModeSelect'),
@@ -299,11 +342,13 @@ function setEngineStatus(kind, text) {
 
 function getActiveSport(sportId = state.sport) {
   if (sportId === 'basketball') return SportRegistry.get('basketball') || BASKETBALL_SPORT;
+  if (sportId === 'volleyball') return SportRegistry.get('volleyball') || VOLLEYBALL_SPORT;
+  if (sportId === 'soccer') return SportRegistry.get('soccer') || SOCCER_SPORT;
   return SportRegistry.get('cricket') || CRICKET_SPORT;
 }
 
 function getSportName(sportId = state.sport) {
-  return getActiveSport(sportId).name || (sportId === 'basketball' ? 'Basketball' : 'Cricket');
+  return getActiveSport(sportId).name || (sportId ? sportId.charAt(0).toUpperCase() + sportId.slice(1) : 'Cricket');
 }
 
 function getModeLabel(sportId = state.sport, modeId = state.mode) {
@@ -344,7 +389,9 @@ function resetTrailsAndHistory() {
 function pushTrailPoint(landmarks) {
   if (!Array.isArray(landmarks)) return;
   let wristIdx;
-  if (state.sport === 'basketball') {
+  if (state.sport === 'soccer') {
+    wristIdx = state.handedness === 'right' ? LANDMARKS.RIGHT_ANKLE : LANDMARKS.LEFT_ANKLE;
+  } else if (state.sport === 'basketball' || state.sport === 'volleyball') {
     wristIdx = state.handedness === 'right' ? LANDMARKS.RIGHT_WRIST : LANDMARKS.LEFT_WRIST;
   } else {
     wristIdx =
@@ -624,6 +671,35 @@ function renderCoachingPanel(analysis) {
     } else {
       ui.iccElbowBanner.hidden = true;
     }
+  } else if (state.sport === 'volleyball' && state.mode === 'spike') {
+    const drawEl = analysis.telemetry?.drawElbowDeg ?? state.sessionSummary?.minDrawElbowDeg ?? null;
+    const contEl = analysis.telemetry?.contactExtDeg ?? state.sessionSummary?.peakContactExtDeg ?? null;
+    if (drawEl != null || contEl != null) {
+      const ok = contEl == null || contEl >= 158;
+      ui.iccElbowBanner.hidden = false;
+      ui.iccElbowBanner.className = `icc-elbow-banner is-${ok ? 'good' : 'watch'}`;
+      ui.iccElbowTag.textContent = 'Spike Arm Telemetry';
+      ui.iccElbowTitle.textContent = 'Bow Draw → Contact Extension';
+      pulseRoll(ui.iccElbowValue, `${drawEl ?? '—'}° → ${contEl ?? '—'}°`);
+      ui.iccElbowLimit.textContent = 'Target: 30°–90° draw · 160°+ contact';
+    } else {
+      ui.iccElbowBanner.hidden = true;
+    }
+  } else if (state.sport === 'soccer' && state.mode === 'shooting') {
+    const plantKnee = analysis.telemetry?.plantKneeDeg ?? state.sessionSummary?.contactPlantKneeDeg ?? null;
+    const lean = analysis.telemetry?.torsoLeanDeg ?? state.sessionSummary?.contactTorsoLeanDeg ?? null;
+    if (plantKnee != null && lean != null) {
+      const isFin = state.subMode === 'finesse';
+      const ok = plantKnee >= 128 && plantKnee <= 156 && (isFin ? Math.abs(lean) <= 12 : lean >= 4 && lean <= 24);
+      ui.iccElbowBanner.hidden = false;
+      ui.iccElbowBanner.className = `icc-elbow-banner is-${ok ? 'good' : 'watch'}`;
+      ui.iccElbowTag.textContent = 'Strike Mechanics';
+      ui.iccElbowTitle.textContent = 'Plant Knee · Torso Lean';
+      pulseRoll(ui.iccElbowValue, `${plantKnee}° · ${lean >= 0 ? '+' : ''}${lean}°`);
+      ui.iccElbowLimit.textContent = isFin ? 'Finesse: open hip (−10° to +10°)' : 'Power: chest over ball (+6° to +22°)';
+    } else {
+      ui.iccElbowBanner.hidden = true;
+    }
   } else {
     const elbowMetric = metrics.find((m) => m.id === 'bowling_elbow');
     const deltaDeg =
@@ -874,9 +950,11 @@ function syncWorkspaceVisibility() {
   const isAnalyzeTab = state.tab === 'analyze';
   const isLiveTab = state.tab === 'live';
   const isSessionsTab = state.tab === 'sessions';
+  const isGuidesTab = state.tab === 'guides';
 
-  ui.workspaceView.hidden = isSessionsTab;
+  ui.workspaceView.hidden = isSessionsTab || isGuidesTab;
   ui.sessionsView.hidden = !isSessionsTab;
+  if (ui.guidesView) ui.guidesView.hidden = !isGuidesTab;
 
   const hasAnalyzeSource = state.sourceType === 'video' || state.sourceType === 'demo';
   const hasLiveSource = state.sourceType === 'live';
@@ -984,7 +1062,8 @@ function syncSportCopy() {
 }
 
 function switchSport(sportId, { closeDemo = true } = {}) {
-  const next = sportId === 'basketball' ? 'basketball' : 'cricket';
+  const allowed = ['cricket', 'basketball', 'volleyball', 'soccer'];
+  const next = allowed.includes(sportId) ? sportId : 'cricket';
   const changed = state.sport !== next;
   if (closeDemo && changed && state.sourceType === 'demo') {
     closeActiveSource({ keepTab: true });
@@ -1499,6 +1578,75 @@ async function copyText(text, successMsg) {
   }
 }
 
+/* ---------------- Form Guides & Pro Archetypes ---------------- */
+
+let activeGuideSport = 'cricket';
+
+function renderFormGuides(sportId = activeGuideSport) {
+  if (!ui.guidesContent) return;
+  activeGuideSport = SPORT_GUIDES[sportId] ? sportId : 'cricket';
+  const guide = SPORT_GUIDES[activeGuideSport];
+
+  if (ui.guidesSportPills) {
+    ui.guidesSportPills.querySelectorAll('[data-guide-sport]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.guideSport === activeGuideSport);
+    });
+  }
+
+  ui.guidesContent.innerHTML = `
+    <article class="guide-blueprint-card">
+      <div>
+        <span class="guide-kicker">${escapeHtml(guide.kicker)}</span>
+        <h3 class="guide-headline">${escapeHtml(guide.headline)}</h3>
+        <p class="guide-subhead">${escapeHtml(guide.subhead)}</p>
+      </div>
+      <div class="guide-diagram-stage">${guide.diagramSvg}</div>
+    </article>
+
+    <div class="guide-steps-grid">
+      ${guide.steps
+        .map(
+          (st, i) => `
+          <article class="guide-step-card" style="--i:${i}">
+            <div class="guide-step-top">
+              <span class="guide-step-num">${escapeHtml(st.num)}</span>
+              <span class="guide-step-target">${escapeHtml(st.target)}</span>
+            </div>
+            <h4 class="guide-step-title">${escapeHtml(st.title)}</h4>
+            <p class="guide-step-copy"><strong>Why it works:</strong> ${escapeHtml(st.why)}</p>
+            <p class="guide-step-copy"><strong>Common fault:</strong> ${escapeHtml(st.mistake)}</p>
+            <div class="metric-drill-box"><strong>Drill:</strong> ${escapeHtml(st.drill)}</div>
+          </article>`
+        )
+        .join('')}
+    </div>
+
+    <h3 class="guide-section-title">Pro Form Archetypes &amp; Comparisons (${escapeHtml(guide.name)})</h3>
+    <div class="archetypes-grid">
+      ${guide.archetypes
+        .map(
+          (p, i) => `
+          <article class="archetype-card" style="--i:${i}">
+            <div>
+              <span class="archetype-tag">${escapeHtml(p.tag)}</span>
+              <h4 class="archetype-name">${escapeHtml(p.name)}</h4>
+              <span class="archetype-style">${escapeHtml(p.style)}</span>
+            </div>
+            <div class="archetype-metrics">
+              ${p.metrics.map((m) => `<span class="archetype-chip">${escapeHtml(m)}</span>`).join('')}
+            </div>
+            <p class="archetype-copy">${escapeHtml(p.summary)}</p>
+            <p class="archetype-copy"><strong>Best for:</strong> ${escapeHtml(p.bestFor)}</p>
+            <p class="archetype-copy"><strong>Coaching cue:</strong> ${escapeHtml(p.cue)}</p>
+            <div class="metric-drill-box"><strong>Drill:</strong> ${escapeHtml(p.drill)}</div>
+            <button type="button" class="action-btn btn-primary-soft archetype-demo-btn" data-launch-demo="${escapeHtml(p.demoId)}">Try Matching Live Demo</button>
+          </article>`
+        )
+        .join('')}
+    </div>
+  `;
+}
+
 /* ---------------- Tab & Overlay UI Helpers ---------------- */
 
 function switchTab(tab, { keepSource = false } = {}) {
@@ -1513,6 +1661,7 @@ function switchTab(tab, { keepSource = false } = {}) {
   });
   syncWorkspaceVisibility();
   if (tab === 'sessions') refreshSessionsUI();
+  if (tab === 'guides') renderFormGuides(activeGuideSport || state.sport);
 }
 
 function syncOverlayButtons() {
@@ -1548,6 +1697,22 @@ function bindEvents() {
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
+
+  // Form Guides sport filter + live demo launcher
+  if (ui.guidesSportPills) {
+    ui.guidesSportPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-guide-sport]');
+      if (!btn) return;
+      renderFormGuides(btn.dataset.guideSport);
+    });
+  }
+  if (ui.guidesContent) {
+    ui.guidesContent.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-launch-demo]');
+      if (!btn) return;
+      loadDemo(btn.dataset.launchDemo);
+    });
+  }
 
   // Model quality toggle
   document.querySelectorAll('[data-quality]').forEach((btn) => {

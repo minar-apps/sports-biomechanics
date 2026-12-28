@@ -2422,23 +2422,47 @@ button:disabled {
     gap: 10px;
   }
 
+  .sport-switcher {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .sport-switcher::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sport-pill {
+    flex-shrink: 0;
+  }
+
   .primary-nav {
     padding: 0 14px 10px;
   }
 
   .nav-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
-    gap: 4px;
+    gap: 3px;
     overflow: visible;
   }
 
   .nav-tab {
+    flex-direction: column;
     justify-content: center;
-    padding: 7px 6px;
-    font-size: 12px;
-    gap: 4px;
+    padding: 6px 3px;
+    font-size: 10.5px;
+    gap: 3px;
+  }
+
+  .nav-tab span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
 
   .nav-tab svg {
@@ -2547,6 +2571,255 @@ button:disabled {
 
   .export-card .btn-primary {
     grid-column: 1 / -1;
+  }
+}
+
+/* Pro Form Guides & Kinetic Chain Blueprints View */
+.guides-view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.guides-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.guides-sport-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.guides-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.guide-blueprint-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  box-shadow: var(--rim-highlight), var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: cardEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.guide-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.guide-headline {
+  margin: 4px 0 6px;
+  font-size: clamp(19px, 2.6vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.guide-subhead {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 760px;
+}
+
+.guide-diagram-stage {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--stage-border);
+  background: #0B1014;
+  box-shadow: var(--well-shadow);
+}
+
+.guide-diagram-stage svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.guide-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.guide-step-card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 15px 16px;
+  box-shadow: var(--rim-highlight);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: cardEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+.guide-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.guide-step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.guide-step-target {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.guide-step-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.guide-step-copy {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.guide-step-copy strong {
+  color: var(--text);
+}
+
+.guide-section-title {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.archetypes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.archetype-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--rim-highlight), var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: cardEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+.archetype-card:hover {
+  border-color: var(--accent-border);
+}
+
+.archetype-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.archetype-name {
+  margin: 2px 0 2px;
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.archetype-style {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.archetype-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.archetype-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.archetype-copy {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.46;
+  color: var(--text-secondary);
+}
+
+.archetype-copy strong {
+  color: var(--text);
+}
+
+.archetype-demo-btn {
+  margin-top: auto;
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 1080px) {
+  .guide-steps-grid,
+  .archetypes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .guide-steps-grid,
+  .archetypes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-blueprint-card {
+    padding: 14px;
   }
 }
 

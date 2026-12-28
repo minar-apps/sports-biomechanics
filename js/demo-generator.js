@@ -493,6 +493,92 @@ const DEMO_CONFIGS = {
     },
     keyframes: BASKETBALL_FREETHROW_KEYFRAMES,
   },
+  'volleyball-spike': {
+    meta: {
+      id: 'volleyball-spike',
+      sport: 'volleyball',
+      title: 'Volleyball — Approach & Power Spike',
+      mode: 'spike',
+      subMode: 'spike',
+      handedness: 'right',
+      cameraAngle: 'side',
+      duration: 2.8,
+      fps: 30,
+      description: 'Right-handed outside hitter demonstrating penultimate knee load, bow-and-arrow elbow draw, high peak contact, and wrist snap.',
+    },
+    keyframes: [
+      { t: 0.00, hipX: 0.24, hipY: 0.56, trunkLean: 10, headTilt: -4, lHipDeg: 26, lKneeBend: 24, rHipDeg: -22, rKneeBend: 30, lShDeg: 40, lElbBend: 48, rShDeg: -28, rElbBend: 28, shoulderTwist: 0.015 },
+      { t: 0.55, hipX: 0.36, hipY: 0.62, trunkLean: 18, headTilt: -8, lHipDeg: 48, lKneeBend: 62, rHipDeg: -10, rKneeBend: 44, lShDeg: -42, lElbBend: 18, rShDeg: -50, rElbBend: 16, shoulderTwist: 0.016 },
+      { t: 1.05, hipX: 0.44, hipY: 0.50, trunkLean: 6, headTilt: -12, lHipDeg: 18, lKneeBend: 34, rHipDeg: -16, rKneeBend: 48, lShDeg: 145, lElbBend: 28, rShDeg: 132, rElbBend: 82, shoulderTwist: 0.018 },
+      { t: 1.38, hipX: 0.48, hipY: 0.41, trunkLean: -4, headTilt: -14, lHipDeg: 10, lKneeBend: 46, rHipDeg: -20, rKneeBend: 62, lShDeg: 142, lElbBend: 22, rShDeg: -118, rElbBend: 112, shoulderTwist: 0.018 },
+      { t: 1.66, hipX: 0.51, hipY: 0.40, trunkLean: 14, headTilt: -10, lHipDeg: 18, lKneeBend: 26, rHipDeg: -8, rKneeBend: 32, lShDeg: 38, lElbBend: 78, rShDeg: 174, rElbBend: 8, shoulderTwist: 0.017 },
+      { t: 2.05, hipX: 0.54, hipY: 0.49, trunkLean: 22, headTilt: -2, lHipDeg: 26, lKneeBend: 38, rHipDeg: -4, rKneeBend: 26, lShDeg: 12, lElbBend: 68, rShDeg: 78, rElbBend: 26, shoulderTwist: 0.016 },
+      { t: 2.80, hipX: 0.56, hipY: 0.59, trunkLean: 12, headTilt: 0, lHipDeg: 28, lKneeBend: 46, rHipDeg: -12, rKneeBend: 44, lShDeg: 24, lElbBend: 36, rShDeg: 16, rElbBend: 32, shoulderTwist: 0.014 },
+    ],
+  },
+  'volleyball-pass': {
+    meta: {
+      id: 'volleyball-pass',
+      sport: 'volleyball',
+      title: 'Volleyball — Frozen Forearm Pass',
+      mode: 'pass',
+      subMode: 'forearm',
+      handedness: 'right',
+      cameraAngle: 'side',
+      duration: 2.6,
+      fps: 30,
+      description: 'Low athletic libero platform demonstrating locked straight elbows, 38° rebound angle, knee absorption, and quiet head.',
+    },
+    keyframes: [
+      { t: 0.00, hipX: 0.44, hipY: 0.62, trunkLean: 18, headTilt: 4, lHipDeg: 36, lKneeBend: 56, rHipDeg: 20, rKneeBend: 54, lShDeg: 54, lElbBend: 6, rShDeg: 54, rElbBend: 6, shoulderTwist: 0.013 },
+      { t: 0.85, hipX: 0.44, hipY: 0.64, trunkLean: 20, headTilt: 5, lHipDeg: 40, lKneeBend: 64, rHipDeg: 24, rKneeBend: 62, lShDeg: 58, lElbBend: 4, rShDeg: 58, rElbBend: 4, shoulderTwist: 0.013 },
+      { t: 1.35, hipX: 0.45, hipY: 0.61, trunkLean: 17, headTilt: 3, lHipDeg: 34, lKneeBend: 52, rHipDeg: 18, rKneeBend: 50, lShDeg: 52, lElbBend: 4, rShDeg: 52, rElbBend: 4, shoulderTwist: 0.013 },
+      { t: 2.00, hipX: 0.46, hipY: 0.59, trunkLean: 14, headTilt: 2, lHipDeg: 30, lKneeBend: 46, rHipDeg: 16, rKneeBend: 44, lShDeg: 48, lElbBend: 5, rShDeg: 48, rElbBend: 5, shoulderTwist: 0.013 },
+      { t: 2.60, hipX: 0.45, hipY: 0.62, trunkLean: 18, headTilt: 4, lHipDeg: 36, lKneeBend: 56, rHipDeg: 20, rKneeBend: 54, lShDeg: 54, lElbBend: 6, rShDeg: 54, rElbBend: 6, shoulderTwist: 0.013 },
+    ],
+  },
+  'soccer-instep': {
+    meta: {
+      id: 'soccer-instep',
+      sport: 'soccer',
+      title: 'Soccer — Instep Power Drive',
+      mode: 'shooting',
+      subMode: 'instep',
+      handedness: 'right',
+      cameraAngle: 'side',
+      duration: 2.6,
+      fps: 30,
+      description: 'Right-footed striker executing a driven instep strike with braced 140° plant knee, coiled backswing, and chest-over-ball lean.',
+    },
+    keyframes: [
+      { t: 0.00, hipX: 0.27, hipY: 0.56, trunkLean: 12, headTilt: 4, lHipDeg: 24, lKneeBend: 24, rHipDeg: -24, rKneeBend: 36, lShDeg: 38, lElbBend: 44, rShDeg: -28, rElbBend: 42, shoulderTwist: 0.016 },
+      { t: 0.72, hipX: 0.40, hipY: 0.58, trunkLean: 15, headTilt: 8, lHipDeg: 24, lKneeBend: 40, rHipDeg: -42, rKneeBend: 92, lShDeg: 78, lElbBend: 28, rShDeg: -46, rElbBend: 48, shoulderTwist: 0.018 },
+      { t: 1.28, hipX: 0.45, hipY: 0.57, trunkLean: 16, headTilt: 10, lHipDeg: 14, lKneeBend: 36, rHipDeg: 18, rKneeBend: 40, lShDeg: 52, lElbBend: 58, rShDeg: -34, rElbBend: 34, shoulderTwist: 0.018 },
+      { t: 1.72, hipX: 0.50, hipY: 0.55, trunkLean: 10, headTilt: 4, lHipDeg: -10, lKneeBend: 32, rHipDeg: 58, rKneeBend: 22, lShDeg: -24, lElbBend: 48, rShDeg: 42, rElbBend: 42, shoulderTwist: 0.016 },
+      { t: 2.60, hipX: 0.55, hipY: 0.56, trunkLean: 8, headTilt: 0, lHipDeg: -22, lKneeBend: 24, rHipDeg: 28, rKneeBend: 34, lShDeg: 16, lElbBend: 32, rShDeg: 12, rElbBend: 28, shoulderTwist: 0.014 },
+    ],
+  },
+  'soccer-finesse': {
+    meta: {
+      id: 'soccer-finesse',
+      sport: 'soccer',
+      title: 'Soccer — Curled Finesse Shot',
+      mode: 'shooting',
+      subMode: 'finesse',
+      handedness: 'right',
+      cameraAngle: 'side',
+      duration: 2.6,
+      fps: 30,
+      description: 'Open-hip curled finesse strike showcasing balanced torso tilt, compact wrap-around swing, and sweeping far-post follow-through.',
+    },
+    keyframes: [
+      { t: 0.00, hipX: 0.30, hipY: 0.56, trunkLean: 6, headTilt: 4, lHipDeg: 20, lKneeBend: 22, rHipDeg: -18, rKneeBend: 30, lShDeg: 34, lElbBend: 38, rShDeg: -24, rElbBend: 34, shoulderTwist: 0.016 },
+      { t: 0.72, hipX: 0.42, hipY: 0.57, trunkLean: 2, headTilt: 8, lHipDeg: 22, lKneeBend: 38, rHipDeg: -34, rKneeBend: 82, lShDeg: 84, lElbBend: 24, rShDeg: -38, rElbBend: 40, shoulderTwist: 0.020 },
+      { t: 1.28, hipX: 0.46, hipY: 0.57, trunkLean: -4, headTilt: 8, lHipDeg: 12, lKneeBend: 34, rHipDeg: 20, rKneeBend: 44, lShDeg: 64, lElbBend: 44, rShDeg: -26, rElbBend: 36, shoulderTwist: 0.020 },
+      { t: 1.78, hipX: 0.50, hipY: 0.55, trunkLean: -6, headTilt: 2, lHipDeg: -6, lKneeBend: 28, rHipDeg: 50, rKneeBend: 34, lShDeg: -12, lElbBend: 52, rShDeg: 48, rElbBend: 36, shoulderTwist: 0.018 },
+      { t: 2.60, hipX: 0.54, hipY: 0.56, trunkLean: 0, headTilt: 0, lHipDeg: -14, lKneeBend: 22, rHipDeg: 22, rKneeBend: 28, lShDeg: 18, lElbBend: 32, rShDeg: 14, rElbBend: 26, shoulderTwist: 0.015 },
+    ],
+  },
 };
 
 export class DemoPlayer {
@@ -613,12 +699,18 @@ export class DemoPlayer {
     this._ensureSampled();
     const lms = this._cachedLandmarks;
     const isBasketball = this.demoId.startsWith('basketball-');
+    const isVolleyball = this.demoId.startsWith('volleyball-');
+    const isSoccer = this.demoId.startsWith('soccer-');
     const isBowling = this.demoId === 'bowling-demo';
 
     ctx.save();
 
     if (isBasketball) {
       this._drawBasketballBackdrop(ctx, width, height);
+    } else if (isVolleyball) {
+      this._drawVolleyballBackdrop(ctx, width, height);
+    } else if (isSoccer) {
+      this._drawSoccerBackdrop(ctx, width, height);
     } else {
       this._drawBackdrop(ctx, width, height, isBowling);
     }
@@ -643,6 +735,12 @@ export class DemoPlayer {
     if (isBasketball) {
       this._drawBasketballAthlete(ctx, lms, width, height);
       this._drawBasketballProps(ctx, lms, width, height);
+    } else if (isVolleyball) {
+      this._drawBasketballAthlete(ctx, lms, width, height);
+      this._drawVolleyballProps(ctx, lms, width, height);
+    } else if (isSoccer) {
+      this._drawBasketballAthlete(ctx, lms, width, height);
+      this._drawSoccerProps(ctx, lms, width, height);
     } else {
       this._drawAthlete(ctx, lms, width, height, isBowling);
       if (isBowling) {
@@ -1318,5 +1416,208 @@ export class DemoPlayer {
     ctx.moveTo(bx, by - ballR);
     ctx.lineTo(bx, by + ballR);
     ctx.stroke();
+  }
+
+  _drawVolleyballBackdrop(ctx, w, h) {
+    const floorY = h * 0.72;
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    skyGrad.addColorStop(0, '#0A0D12');
+    skyGrad.addColorStop(1, '#121922');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, floorY);
+
+    // Court floor
+    const courtGrad = ctx.createLinearGradient(0, floorY, 0, h);
+    courtGrad.addColorStop(0, '#1B2D3D');
+    courtGrad.addColorStop(1, '#101A24');
+    ctx.fillStyle = courtGrad;
+    ctx.fillRect(0, floorY, w, h - floorY);
+
+    // Court boundary lines
+    ctx.strokeStyle = 'rgba(92, 225, 198, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.05, h * 0.858);
+    ctx.lineTo(w * 0.95, h * 0.858);
+    ctx.stroke();
+
+    // Volleyball net on right for spike demo
+    if (this.demoId === 'volleyball-spike') {
+      const netX = w * 0.76;
+      const netTop = h * 0.16;
+      const netBot = h * 0.56;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 1;
+      for (let y = netTop; y <= netBot; y += 16) {
+        ctx.beginPath();
+        ctx.moveTo(netX, y);
+        ctx.lineTo(netX + 24, y - 6);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#5CE1C6';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(netX, netTop);
+      ctx.lineTo(netX + 24, netTop - 6);
+      ctx.stroke();
+      // Pole & antenna
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(netX, netTop);
+      ctx.lineTo(netX, h * 0.858);
+      ctx.stroke();
+    }
+  }
+
+  _drawVolleyballProps(ctx, lms, w, h) {
+    const ballR = Math.max(9, Math.min(w, h) * 0.028);
+    let bx = w * 0.56;
+    let by = h * 0.22;
+
+    if (this.demoId === 'volleyball-spike') {
+      const contactT = 1.66;
+      if (this.currentTime < contactT) {
+        const u = clamp(this.currentTime / contactT, 0, 1);
+        bx = lerp(w * 0.68, w * 0.585, u);
+        by = lerp(h * 0.32, h * 0.14, Math.sin(u * Math.PI * 0.78));
+      } else {
+        const u = clamp((this.currentTime - contactT) / 0.85, 0, 1.3);
+        bx = lerp(w * 0.585, w * 0.94, u);
+        by = lerp(h * 0.16, h * 0.76, u * u * 0.9);
+      }
+    } else {
+      const contactT = 1.1;
+      const rWr = lms[LANDMARKS.RIGHT_WRIST];
+      const cx = rWr.x * w + 12;
+      const cy = rWr.y * h - ballR - 4;
+      if (this.currentTime < contactT) {
+        const u = clamp(this.currentTime / contactT, 0, 1);
+        bx = lerp(w * 0.90, cx, u);
+        by = lerp(h * 0.22, cy, u);
+      } else {
+        const u = clamp((this.currentTime - contactT) / 1.1, 0, 1);
+        bx = lerp(cx, w * 0.86, u);
+        by = lerp(cy, h * 0.24, u) - Math.sin(u * Math.PI) * h * 0.18;
+      }
+    }
+
+    const g = ctx.createRadialGradient(bx - 3, by - 3, 2, bx, by, ballR);
+    g.addColorStop(0, '#F7F9FB');
+    g.addColorStop(0.65, '#CBD5E1');
+    g.addColorStop(1, '#64748B');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1E3A8A';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR * 0.65, 0.3, 2.4);
+    ctx.stroke();
+    ctx.strokeStyle = '#F5B942';
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR * 0.55, 3.2, 5.2);
+    ctx.stroke();
+  }
+
+  _drawSoccerBackdrop(ctx, w, h) {
+    const horizonY = h * 0.65;
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, '#090E12');
+    skyGrad.addColorStop(1, '#102026');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, horizonY);
+
+    // Floodlight glow
+    const glow = ctx.createRadialGradient(w * 0.82, h * 0.18, 8, w * 0.82, h * 0.18, w * 0.45);
+    glow.addColorStop(0, 'rgba(92, 225, 198, 0.14)');
+    glow.addColorStop(1, 'rgba(92, 225, 198, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, horizonY);
+
+    // Dark pitch turf
+    const turfGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+    turfGrad.addColorStop(0, '#0F2A22');
+    turfGrad.addColorStop(1, '#091A15');
+    ctx.fillStyle = turfGrad;
+    ctx.fillRect(0, horizonY, w, h - horizonY);
+
+    // Touchline
+    ctx.strokeStyle = 'rgba(247, 249, 251, 0.32)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.04, h * 0.858);
+    ctx.lineTo(w * 0.96, h * 0.858);
+    ctx.stroke();
+
+    // Goal frame on right edge
+    ctx.strokeStyle = 'rgba(247, 249, 251, 0.72)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.89, h * 0.858);
+    ctx.lineTo(w * 0.89, h * 0.42);
+    ctx.lineTo(w * 0.97, h * 0.42);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1;
+    for (let x = w * 0.90; x < w * 0.97; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, h * 0.42);
+      ctx.lineTo(x, h * 0.858);
+      ctx.stroke();
+    }
+  }
+
+  _drawSoccerProps(ctx, lms, w, h) {
+    const ballR = Math.max(8, Math.min(w, h) * 0.025);
+    const contactT = 1.28;
+    const startX = w * 0.56;
+    const startY = h * 0.858 - ballR;
+    let bx = startX;
+    let by = startY;
+
+    if (this.currentTime > contactT) {
+      const u = clamp((this.currentTime - contactT) / 0.85, 0, 1.2);
+      if (this.demoId === 'soccer-finesse') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(92, 225, 198, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(w * 0.74, h * 0.36, w * 0.92, h * 0.52);
+        ctx.stroke();
+        ctx.restore();
+        const t = clamp(u, 0, 1);
+        bx = (1 - t) * (1 - t) * startX + 2 * (1 - t) * t * (w * 0.74) + t * t * (w * 0.92);
+        by = (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * (h * 0.36) + t * t * (h * 0.52);
+      } else {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 185, 66, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(w * 0.92, h * 0.62);
+        ctx.stroke();
+        ctx.restore();
+        const t = clamp(u, 0, 1);
+        bx = lerp(startX, w * 0.92, t);
+        by = lerp(startY, h * 0.62, t) - Math.sin(t * Math.PI) * h * 0.05;
+      }
+    }
+
+    const g = ctx.createRadialGradient(bx - 2, by - 2, 1, bx, by, ballR);
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(1, '#94A3B8');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR * 0.38, 0, Math.PI * 2);
+    ctx.fill();
   }
 }

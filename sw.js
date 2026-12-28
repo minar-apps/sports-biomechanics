@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'formlab-v2.1.0';
+const CACHE_VERSION = 'formlab-v3.0.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,11 +10,15 @@ const APP_SHELL = [
   './js/renderer.js',
   './js/video-tools.js',
   './js/demo-generator.js',
+  './js/guides-data.js',
   './js/sports/cricket.js',
   './js/sports/basketball.js',
+  './js/sports/volleyball.js',
+  './js/sports/soccer.js',
   './vendor/mediapipe/vision_bundle.mjs',
   './icons/icon-192.svg',
-  './icons/icon-512.svg'
+  './icons/icon-512.svg',
+  './icons/og-thumbnail.png'
 ];
 
 self.addEventListener('install', (event) => {
