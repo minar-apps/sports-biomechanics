@@ -1,0 +1,1639 @@
+import { LANDMARKS, SportRegistry } from './biomechanics-core.js';
+import { CRICKET_SPORT } from './sports/cricket.js';
+import { PoseEngine } from './pose-engine.js';
+import { OverlayRenderer } from './renderer.js';
+import { CameraManager, DrawingController, ClipExporter, SessionStore } from './video-tools.js';
+import { DemoPlayer } from './demo-generator.js';
+
+const SPORT = SportRegistry.get('cricket') || CRICKET_SPORT;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 40;
+const TRAIL_MAX_POINTS = 28;
+const FRAME_STEP_SEC = 1 / 30;
+
+const $ = (id) => document.getElementById(id);
+
+const ui = {
+  engineStatusPill: $('engineStatusPill'),
+  engineStatusText: $('engineStatusText'),
+  tabAnalyze: $('tabAnalyze'),
+  tabLive: $('tabLive'),
+  tabSessions: $('tabSessions'),
+  sessionsCountBadge: $('sessionsCountBadge'),
+
+  workspaceView: $('workspaceView'),
+  sessionsView: $('sessionsView'),
+
+  modeControl: $('modeControl'),
+  subModeSelect: $('subModeSelect'),
+  handednessControl: $('handednessControl'),
+  cameraAngleControl: $('cameraAngleControl'),
+  cameraTipText: $('cameraTipText'),
+
+  sourceVideo: $('sourceVideo'),
+  videoFileInput: $('videoFileInput'),
+  stageCanvas: $('stageCanvas'),
+  stageTopBar: $('stageTopBar'),
+  sourceBadgeDot: $('sourceBadgeDot'),
+  sourceTitleText: $('sourceTitleText'),
+  recordingIndicator: $('recordingIndicator'),
+  recordingTimer: $('recordingTimer'),
+  btnReplaceVideo: $('btnReplaceVideo'),
+  btnExitSource: $('btnExitSource'),
+
+  emptyStateOverlay: $('emptyStateOverlay'),
+  liveIdleOverlay: $('liveIdleOverlay'),
+  scanOverlay: $('scanOverlay'),
+  scanStatusTitle: $('scanStatusTitle'),
+  scanPctText: $('scanPctText'),
+  scanFillBar: $('scanFillBar'),
+  scanSubText: $('scanSubText'),
+  btnCancelScan: $('btnCancelScan'),
+
+  btnUploadVideo: $('btnUploadVideo'),
+  btnLaunchLive: $('btnLaunchLive'),
+  btnDemoBowling: $('btnDemoBowling'),
+  btnDemoBatting: $('btnDemoBatting'),
+  btnStartCamera: $('btnStartCamera'),
+  btnStartCameraFront: $('btnStartCameraFront'),
+
+  liveControlsBar: $('liveControlsBar'),
+  btnStopCamera: $('btnStopCamera'),
+  btnFlipCamera: $('btnFlipCamera'),
+  btnLiveRecord: $('btnLiveRecord'),
+  liveRecordLabel: $('liveRecordLabel'),
+  btnLiveSnapshot: $('btnLiveSnapshot'),
+
+  playbackCard: $('playbackCard'),
+  timeReadout: $('timeReadout'),
+  timelineMarkerLegend: $('timelineMarkerLegend'),
+  timelineScrubber: $('timelineScrubber'),
+  timelineMarkers: $('timelineMarkers'),
+  btnPlayPause: $('btnPlayPause'),
+  iconPlay: $('iconPlay'),
+  iconPause: $('iconPause'),
+  playPauseLabel: $('playPauseLabel'),
+  btnStepBack: $('btnStepBack'),
+  btnStepForward: $('btnStepForward'),
+  speedPills: $('speedPills'),
+  btnAutoScan: $('btnAutoScan'),
+  autoScanLabel: $('autoScanLabel'),
+
+  drawingCard: $('drawingCard'),
+  drawingTools: $('drawingTools'),
+  colorSwatches: $('colorSwatches'),
+  btnDrawUndo: $('btnDrawUndo'),
+  btnDrawClear: $('btnDrawClear'),
+  drawingHint: $('drawingHint'),
+
+  exportCard: $('exportCard'),
+  btnSaveSnapshot: $('btnSaveSnapshot'),
+  btnExportClip: $('btnExportClip'),
+  exportClipLabel: $('exportClipLabel'),
+  btnOpenSaveSession: $('btnOpenSaveSession'),
+
+  scoreRingProgress: $('scoreRingProgress'),
+  scoreValue: $('scoreValue'),
+  formStatusPill: $('formStatusPill'),
+  phaseBadge: $('phaseBadge'),
+  scoreSummaryLine: $('scoreSummaryLine'),
+  iccElbowBanner: $('iccElbowBanner'),
+  iccElbowTitle: $('iccElbowTitle'),
+  iccElbowValue: $('iccElbowValue'),
+  iccElbowLimit: $('iccElbowLimit'),
+
+  metricCounts: $('metricCounts'),
+  metricsList: $('metricsList'),
+
+  summaryCard: $('summaryCard'),
+  summaryMetaText: $('summaryMetaText'),
+  btnCopyReport: $('btnCopyReport'),
+  keyMomentsBlock: $('keyMomentsBlock'),
+  keyMomentChips: $('keyMomentChips'),
+  topFixesBlock: $('topFixesBlock'),
+  topFixesList: $('topFixesList'),
+  strengthsBlock: $('strengthsBlock'),
+  strengthsList: $('strengthsList'),
+
+  btnNewAnalysisFromSessions: $('btnNewAnalysisFromSessions'),
+  btnGoAnalyze: $('btnGoAnalyze'),
+  sessionsEmptyState: $('sessionsEmptyState'),
+  sessionsGrid: $('sessionsGrid'),
+
+  saveSessionModal: $('saveSessionModal'),
+  btnCloseSaveModal: $('btnCloseSaveModal'),
+  btnCancelSaveModal: $('btnCancelSaveModal'),
+  saveSessionForm: $('saveSessionForm'),
+  savePreviewMode: $('savePreviewMode'),
+  savePreviewScore: $('savePreviewScore'),
+  playerNameInput: $('playerNameInput'),
+  sessionNoteInput: $('sessionNoteInput'),
+
+  toastHost: $('toastHost'),
+};
+
+const demoCanvas = document.createElement('canvas');
+demoCanvas.width = 960;
+demoCanvas.height = 540;
+const demoCtx = demoCanvas.getContext('2d');
+
+const poseEngine = new PoseEngine();
+const renderer = new OverlayRenderer(ui.stageCanvas);
+const camera = new CameraManager();
+const demo = new DemoPlayer();
+const store = new SessionStore();
+
+const state = {
+  tab: 'analyze', // 'analyze' | 'live' | 'sessions'
+  sourceType: 'none', // 'none' | 'video' | 'demo' | 'live'
+  sourceTitle: '',
+  videoUrl: null,
+
+  quality: 'lite',
+  mode: 'bowling',
+  subMode: 'fast',
+  handedness: 'right',
+  cameraAngle: 'side',
+
+  overlays: {
+    showSkeleton: true,
+    showDots: true,
+    showAngles: true,
+    showGuides: true,
+    showTrail: true,
+    showCameraGuide: false,
+    mirror: false,
+  },
+
+  playbackRate: 1,
+  lastLandmarks: null,
+  lastAnalysis: null,
+  history: [],
+  scannedFrames: [],
+  sessionSummary: null,
+  trails: { wrist: [], head: [] },
+  openMetricIds: new Set(),
+
+  isScanning: false,
+  scanAborted: false,
+  recorder: null,
+  recStartMs: 0,
+  recTimerId: null,
+  clipExportMode: false,
+
+  rafId: null,
+  lastUiUpdateMs: 0,
+  isScrubbing: false,
+};
+
+const drawing = new DrawingController(ui.stageCanvas, renderer, {
+  onChange: () => renderCurrentFrame(),
+});
+
+/* ---------------- Utilities ---------------- */
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00.0';
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  const whole = Math.floor(rem);
+  const tenths = Math.floor((rem - whole) * 10);
+  return `${mins}:${String(whole).padStart(2, '0')}.${tenths}`;
+}
+
+function formatTimerMMSS(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+let activeToastTimer = null;
+
+function showToast(message, type = 'info') {
+  if (activeToastTimer) {
+    clearTimeout(activeToastTimer);
+    activeToastTimer = null;
+  }
+  ui.toastHost.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = `toast${type === 'success' ? ' toast-success' : type === 'error' ? ' toast-error' : ''}`;
+  el.textContent = message;
+  el.addEventListener('click', () => el.remove());
+  ui.toastHost.appendChild(el);
+  activeToastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.22s ease';
+    setTimeout(() => el.remove(), 230);
+    activeToastTimer = null;
+  }, 2200);
+}
+
+function setEngineStatus(kind, text) {
+  ui.engineStatusPill.className = `status-pill status-${kind}`;
+  ui.engineStatusText.textContent = text;
+}
+
+function getSubModeLabel() {
+  const modeObj = SPORT.modes.find((m) => m.id === state.mode);
+  const subObj = modeObj?.subModes.find((s) => s.id === state.subMode);
+  return subObj ? subObj.label : state.subMode;
+}
+
+function getCricketOptions() {
+  return {
+    mode: state.mode,
+    subMode: state.subMode,
+    handedness: state.handedness,
+    cameraAngle: state.cameraAngle,
+    history: state.history,
+  };
+}
+
+function resetTrailsAndHistory() {
+  state.trails = { wrist: [], head: [] };
+  state.history = [];
+  poseEngine.resetSmoother();
+}
+
+function pushTrailPoint(landmarks) {
+  if (!Array.isArray(landmarks)) return;
+  const wristIdx =
+    state.mode === 'bowling'
+      ? state.handedness === 'right'
+        ? LANDMARKS.RIGHT_WRIST
+        : LANDMARKS.LEFT_WRIST
+      : state.handedness === 'right'
+      ? LANDMARKS.LEFT_WRIST
+      : LANDMARKS.RIGHT_WRIST;
+  const wrist = landmarks[wristIdx];
+  const nose = landmarks[LANDMARKS.NOSE];
+  if (wrist && (wrist.visibility ?? 1) >= 0.35) {
+    state.trails.wrist.push({ x: wrist.x, y: wrist.y });
+    if (state.trails.wrist.length > TRAIL_MAX_POINTS) state.trails.wrist.shift();
+  }
+  if (nose && (nose.visibility ?? 1) >= 0.35) {
+    state.trails.head.push({ x: nose.x, y: nose.y });
+    if (state.trails.head.length > TRAIL_MAX_POINTS) state.trails.head.shift();
+  }
+}
+
+/* ---------------- Pose Engine Init ---------------- */
+
+async function ensurePoseEngine() {
+  if (poseEngine.isReady() && poseEngine.getQuality() === state.quality) {
+    setEngineStatus('ready', `Ready (${poseEngine.getDelegate()})`);
+    return true;
+  }
+  setEngineStatus('loading', 'Loading AI…');
+  try {
+    if (poseEngine.isReady()) {
+      await poseEngine.setQuality(state.quality, (msg) => setEngineStatus('loading', msg));
+    } else {
+      await poseEngine.init({
+        quality: state.quality,
+        onStatus: (msg) => setEngineStatus('loading', msg),
+      });
+    }
+    setEngineStatus('ready', `Ready (${poseEngine.getDelegate()})`);
+    return true;
+  } catch (err) {
+    console.error('PoseEngine init failed:', err);
+    setEngineStatus('error', 'AI Offline (Demo Ready)');
+    showToast('Pose AI could not load right now. Demo mode still works offline.', 'error');
+    return false;
+  }
+}
+
+/* ---------------- Rendering & Analysis ---------------- */
+
+function getActiveSource() {
+  if (state.sourceType === 'demo') {
+    demo.renderFrame(demoCtx, demoCanvas.width, demoCanvas.height);
+    return { source: demoCanvas, width: demoCanvas.width, height: demoCanvas.height };
+  }
+  if (state.sourceType === 'video' || state.sourceType === 'live') {
+    return {
+      source: ui.sourceVideo,
+      width: ui.sourceVideo.videoWidth || 960,
+      height: ui.sourceVideo.videoHeight || 540,
+    };
+  }
+  return { source: null, width: 960, height: 540 };
+}
+
+function buildHudBanner() {
+  if (!state.recorder || !state.lastAnalysis) return null;
+  return {
+    title: `FormLab · ${state.mode === 'bowling' ? 'Bowling' : 'Batting'} (${getSubModeLabel()})`,
+    phase: state.lastAnalysis.phase || '',
+    score: state.lastAnalysis.overallScore,
+    status: state.lastAnalysis.overallStatus,
+  };
+}
+
+function renderCurrentFrame() {
+  const { source, width, height } = getActiveSource();
+  renderer.render({
+    source,
+    sourceWidth: width,
+    sourceHeight: height,
+    landmarks: state.lastLandmarks,
+    analysis: state.lastAnalysis,
+    trails: state.trails,
+    annotations: drawing.getAnnotations(),
+    draftAnnotation: drawing.getDraft(),
+    options: {
+      ...state.overlays,
+      cameraAngle: state.cameraAngle,
+      mode: state.mode,
+      handedness: state.handedness,
+      drawSource: true,
+      hudBanner: buildHudBanner(),
+    },
+  });
+}
+
+function analyzeAndApply(landmarks, timestampSec = 0, { updatePanelNow = false } = {}) {
+  state.lastLandmarks = landmarks || null;
+  if (landmarks && landmarks.length > 0) {
+    pushTrailPoint(landmarks);
+    const analysis = SPORT.analyzeFrame(landmarks, getCricketOptions());
+    state.lastAnalysis = analysis;
+    state.history.push({ time: timestampSec, landmarks, analysis });
+    if (state.history.length > 120) state.history.shift();
+  } else {
+    state.lastAnalysis = null;
+  }
+
+  renderCurrentFrame();
+
+  const now = performance.now();
+  if (updatePanelNow || now - state.lastUiUpdateMs > 120) {
+    state.lastUiUpdateMs = now;
+    renderCoachingPanel(state.lastAnalysis);
+  }
+}
+
+/* ---------------- Coaching Panel UI ---------------- */
+
+function renderCoachingPanel(analysis) {
+  if (!analysis) {
+    ui.scoreValue.textContent = '—';
+    ui.scoreRingProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
+    ui.scoreRingProgress.style.stroke = '#0A84FF';
+    ui.formStatusPill.className = 'form-status-pill status-neutral';
+    ui.formStatusPill.textContent = state.sourceType === 'none' ? 'Ready' : 'No Player Seen';
+    ui.phaseBadge.textContent = state.sourceType === 'none' ? 'Waiting for clip' : 'Step into frame';
+    ui.scoreSummaryLine.textContent =
+      state.sourceType === 'none'
+        ? 'Load a video, start your camera, or run a demo to see live coaching feedback.'
+        : 'Keep full body from head to feet visible in the frame.';
+    ui.iccElbowBanner.hidden = true;
+    ui.metricCounts.innerHTML = '';
+    ui.metricsList.innerHTML =
+      '<div class="metrics-placeholder"><p>Joint angles, posture checks, and plain-English coaching drills will appear here as soon as a player is detected.</p></div>';
+    return;
+  }
+
+  const score = Math.max(0, Math.min(100, Math.round(analysis.overallScore ?? 0)));
+  const status = analysis.overallStatus || (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix');
+  const ringColor = status === 'good' ? '#22C55E' : status === 'watch' ? '#F59E0B' : '#EF4444';
+
+  ui.scoreValue.textContent = String(score);
+  ui.scoreRingProgress.style.stroke = ringColor;
+  ui.scoreRingProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - score / 100));
+
+  ui.formStatusPill.className = `form-status-pill status-${status}`;
+  ui.formStatusPill.textContent =
+    status === 'good' ? 'Good Form' : status === 'watch' ? 'Needs Tweak' : 'Fix Priority';
+  ui.phaseBadge.textContent = analysis.phase || 'Tracking';
+
+  const metrics = Array.isArray(analysis.metrics) ? [...analysis.metrics] : [];
+  const counts = { fix: 0, watch: 0, good: 0 };
+  for (const m of metrics) {
+    if (m.status in counts) counts[m.status] += 1;
+  }
+
+  if (counts.fix > 0) {
+    const topIssue = metrics.find((m) => m.status === 'fix');
+    ui.scoreSummaryLine.textContent = topIssue
+      ? `Priority focus: ${topIssue.name} (${topIssue.displayValue}).`
+      : `${counts.fix} priority fix spotted.`;
+  } else if (counts.watch > 0) {
+    const topWatch = metrics.find((m) => m.status === 'watch');
+    ui.scoreSummaryLine.textContent = topWatch
+      ? `Solid base — fine-tune ${topWatch.name} (${topWatch.displayValue}).`
+      : `${counts.watch} minor tweak to polish.`;
+  } else {
+    ui.scoreSummaryLine.textContent = 'All tracked joints are inside the ideal biomechanics range.';
+  }
+
+  // ICC Bowling Elbow Delta banner
+  const elbowMetric = metrics.find((m) => m.id === 'bowling_elbow');
+  const deltaDeg =
+    state.sessionSummary?.elbowExtensionDeltaDeg ??
+    (typeof elbowMetric?.elbowFlexDelta === 'number' ? elbowMetric.elbowFlexDelta : null);
+  if (state.mode === 'bowling' && typeof deltaDeg === 'number' && Number.isFinite(deltaDeg)) {
+    const iccStatus = deltaDeg <= 15 ? 'good' : deltaDeg <= 20 ? 'watch' : 'fix';
+    ui.iccElbowBanner.hidden = false;
+    ui.iccElbowBanner.className = `icc-elbow-banner is-${iccStatus}`;
+    ui.iccElbowTitle.textContent = 'Arm Straightening (Flex → Release)';
+    ui.iccElbowValue.textContent = `${deltaDeg.toFixed(1)}°`;
+    ui.iccElbowLimit.textContent = deltaDeg <= 15 ? 'Within 15° ICC limit' : 'Exceeds 15° ICC limit';
+  } else {
+    ui.iccElbowBanner.hidden = true;
+  }
+
+  // Status chips
+  const chipHtml = [];
+  if (counts.fix) chipHtml.push(`<span class="count-chip is-fix">${counts.fix} Fix</span>`);
+  if (counts.watch) chipHtml.push(`<span class="count-chip is-watch">${counts.watch} Watch</span>`);
+  if (counts.good) chipHtml.push(`<span class="count-chip is-good">${counts.good} Good</span>`);
+  ui.metricCounts.innerHTML = chipHtml.join('');
+
+  // Sort fix -> watch -> good -> na
+  const rank = { fix: 0, watch: 1, good: 2, na: 3 };
+  metrics.sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
+
+  ui.metricsList.innerHTML = metrics
+    .map((m) => {
+      const autoOpen = m.status === 'fix' || m.status === 'watch';
+      const isOpen = state.openMetricIds.has(m.id) || (autoOpen && !state.openMetricIds.has(`closed:${m.id}`));
+      return `
+        <div class="metric-item status-${escapeHtml(m.status || 'na')}${isOpen ? ' is-open' : ''}" data-metric-id="${escapeHtml(m.id)}">
+          <button type="button" class="metric-header-btn" data-toggle-metric="${escapeHtml(m.id)}" aria-expanded="${isOpen}">
+            <div class="metric-left">
+              <span class="metric-dot"></span>
+              <div class="metric-name-wrap">
+                <span class="metric-name">${escapeHtml(m.name)}</span>
+                <span class="metric-target">Target: ${escapeHtml(m.targetText || '—')}</span>
+              </div>
+            </div>
+            <div class="metric-right">
+              <span class="metric-angle">${escapeHtml(m.displayValue || '—')}</span>
+              <svg class="metric-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </button>
+          <div class="metric-body" ${isOpen ? '' : 'hidden'}>
+            ${m.summary ? `<div class="metric-detail-row"><strong>What's happening:</strong> ${escapeHtml(m.summary)}</div>` : ''}
+            ${m.fix ? `<div class="metric-detail-row"><strong>How to fix it:</strong> ${escapeHtml(m.fix)}</div>` : ''}
+            ${m.drill ? `<div class="metric-drill-box"><strong>Quick Drill:</strong> ${escapeHtml(m.drill)}</div>` : ''}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderSessionSummary(summary) {
+  state.sessionSummary = summary;
+  if (!summary) {
+    ui.summaryCard.hidden = true;
+    ui.timelineMarkers.innerHTML = '';
+    ui.timelineMarkerLegend.hidden = true;
+    return;
+  }
+
+  ui.summaryCard.hidden = false;
+  ui.summaryMetaText.textContent = `${summary.frameCount || 0} frames analyzed · Avg Score ${Math.round(summary.overallScore ?? 0)}/100`;
+
+  // Key moment jump chips & timeline marker dots
+  const keyFrames = Array.isArray(summary.keyFrames) ? summary.keyFrames : [];
+  if (keyFrames.length > 0) {
+    ui.keyMomentsBlock.hidden = false;
+    ui.keyMomentChips.innerHTML = keyFrames
+      .map(
+        (kf) => `
+          <button type="button" class="moment-chip${kf.status === 'fix' ? ' is-fix' : ''}" data-jump-time="${kf.time}">
+            <span>${escapeHtml(kf.label)}</span>
+            <span class="moment-chip-time">${formatTime(kf.time)}</span>
+          </button>
+        `
+      )
+      .join('');
+
+    const dur = getCurrentDuration();
+    if (dur > 0) {
+      ui.timelineMarkerLegend.hidden = false;
+      ui.timelineMarkers.innerHTML = keyFrames
+        .map((kf) => {
+          const pct = Math.max(0, Math.min(100, (kf.time / dur) * 100));
+          const cls = kf.status === 'fix' ? 'marker-fix' : kf.status === 'watch' ? 'marker-watch' : 'marker-good';
+          return `<button type="button" class="timeline-marker-dot ${cls}" style="left:${pct.toFixed(1)}%" data-jump-time="${kf.time}" title="${escapeHtml(kf.label)} (${formatTime(kf.time)})"></button>`;
+        })
+        .join('');
+    }
+  } else {
+    ui.keyMomentsBlock.hidden = true;
+    ui.timelineMarkers.innerHTML = '';
+    ui.timelineMarkerLegend.hidden = true;
+  }
+
+  // Top Priority Fixes
+  const fixes = Array.isArray(summary.topFixes) ? summary.topFixes : [];
+  if (fixes.length > 0) {
+    ui.topFixesBlock.hidden = false;
+    ui.topFixesList.innerHTML = fixes
+      .map(
+        (f) => `
+          <li>
+            <span class="summary-item-title">${escapeHtml(f.name)} (${escapeHtml(f.worstValue ?? '')}) · Target ${escapeHtml(f.targetText ?? '')}</span>
+            <span class="summary-item-detail">${escapeHtml(f.fix || f.summary || '')}</span>
+          </li>
+        `
+      )
+      .join('');
+  } else {
+    ui.topFixesBlock.hidden = true;
+  }
+
+  // Strengths
+  const strengths = Array.isArray(summary.strengths) ? summary.strengths : [];
+  if (strengths.length > 0) {
+    ui.strengthsBlock.hidden = false;
+    ui.strengthsList.innerHTML = strengths
+      .map(
+        (s) => `
+          <li>
+            <span class="summary-item-title">${escapeHtml(s.name)} (${escapeHtml(s.displayValue ?? '')})</span>
+            <span class="summary-item-detail">${escapeHtml(s.summary || 'Inside ideal biomechanics corridor.')}</span>
+          </li>
+        `
+      )
+      .join('');
+  } else {
+    ui.strengthsBlock.hidden = true;
+  }
+}
+
+/* ---------------- Source & Playback Lifecycle ---------------- */
+
+function getCurrentTime() {
+  if (state.sourceType === 'demo') return demo.currentTime || 0;
+  if (state.sourceType === 'video') return ui.sourceVideo.currentTime || 0;
+  return 0;
+}
+
+function getCurrentDuration() {
+  if (state.sourceType === 'demo') return demo.duration || 0;
+  if (state.sourceType === 'video') return Number.isFinite(ui.sourceVideo.duration) ? ui.sourceVideo.duration : 0;
+  return 0;
+}
+
+function isSourcePaused() {
+  if (state.sourceType === 'demo') return demo.paused;
+  if (state.sourceType === 'video') return ui.sourceVideo.paused;
+  return true;
+}
+
+function updatePlayPauseUI() {
+  const paused = isSourcePaused();
+  ui.iconPlay.hidden = !paused;
+  ui.iconPause.hidden = paused;
+  ui.playPauseLabel.textContent = paused ? 'Play' : 'Pause';
+}
+
+function updateTimelineUI() {
+  const t = getCurrentTime();
+  const dur = getCurrentDuration();
+  ui.timeReadout.textContent = `${formatTime(t)} / ${formatTime(dur)}`;
+  if (!state.isScrubbing && dur > 0) {
+    ui.timelineScrubber.value = String(Math.round((t / dur) * 1000));
+  }
+}
+
+function stopLoop() {
+  if (state.rafId != null) {
+    cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+  }
+}
+
+function startLoop() {
+  stopLoop();
+  const tick = (nowMs) => {
+    if (state.sourceType === 'none' || state.isScanning) {
+      state.rafId = null;
+      return;
+    }
+
+    if (state.sourceType === 'demo') {
+      const prevTime = demo.currentTime;
+      const frame = demo.update(nowMs);
+      if (frame.time < prevTime) {
+        state.trails = { wrist: [], head: [] };
+        if (state.clipExportMode && state.recorder) {
+          stopActiveRecording();
+        }
+      }
+      analyzeAndApply(frame.landmarks, frame.time);
+      updateTimelineUI();
+    } else if (state.sourceType === 'live') {
+      if (camera.isActive() && poseEngine.isReady()) {
+        const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: true });
+        analyzeAndApply(res.landmarks, nowMs / 1000);
+      } else {
+        renderCurrentFrame();
+      }
+    } else if (state.sourceType === 'video') {
+      if (!ui.sourceVideo.paused && !ui.sourceVideo.ended) {
+        const t = ui.sourceVideo.currentTime;
+        const cached = findCachedScannedFrame(t);
+        if (cached) {
+          analyzeAndApply(cached.landmarks, t);
+        } else if (poseEngine.isReady()) {
+          const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: true });
+          analyzeAndApply(res.landmarks, t);
+        } else {
+          renderCurrentFrame();
+        }
+        updateTimelineUI();
+      }
+    }
+
+    state.rafId = requestAnimationFrame(tick);
+  };
+  state.rafId = requestAnimationFrame(tick);
+}
+
+function findCachedScannedFrame(timeSec) {
+  if (!state.scannedFrames.length) return null;
+  let best = null;
+  let bestDiff = 0.06;
+  for (const rec of state.scannedFrames) {
+    const diff = Math.abs(rec.time - timeSec);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = rec;
+    }
+  }
+  return best;
+}
+
+function syncWorkspaceVisibility() {
+  const isAnalyzeTab = state.tab === 'analyze';
+  const isLiveTab = state.tab === 'live';
+  const isSessionsTab = state.tab === 'sessions';
+
+  ui.workspaceView.hidden = isSessionsTab;
+  ui.sessionsView.hidden = !isSessionsTab;
+
+  const hasAnalyzeSource = state.sourceType === 'video' || state.sourceType === 'demo';
+  const hasLiveSource = state.sourceType === 'live';
+
+  ui.emptyStateOverlay.hidden = !(isAnalyzeTab && !hasAnalyzeSource);
+  ui.liveIdleOverlay.hidden = !(isLiveTab && !hasLiveSource);
+
+  ui.stageTopBar.hidden = !(hasAnalyzeSource || hasLiveSource);
+  ui.sourceBadgeDot.classList.toggle('is-live', hasLiveSource);
+  ui.btnReplaceVideo.hidden = state.sourceType !== 'video';
+  ui.btnExitSource.hidden = !(hasAnalyzeSource || hasLiveSource);
+
+  ui.liveControlsBar.hidden = !hasLiveSource;
+  ui.playbackCard.hidden = !hasAnalyzeSource;
+  ui.drawingCard.hidden = !hasAnalyzeSource;
+  ui.exportCard.hidden = !hasAnalyzeSource;
+  ui.btnAutoScan.hidden = state.sourceType !== 'video';
+
+  if (hasLiveSource) {
+    ui.sourceTitleText.textContent = `Live Camera (${camera.getFacingMode() === 'user' ? 'Front' : 'Rear'})`;
+  } else if (hasAnalyzeSource) {
+    ui.sourceTitleText.textContent = state.sourceTitle || 'Loaded Clip';
+  }
+}
+
+function closeActiveSource({ keepTab = true } = {}) {
+  stopLoop();
+  if (state.recorder) stopActiveRecording();
+  if (camera.isActive()) camera.stop(ui.sourceVideo);
+  if (!ui.sourceVideo.paused) ui.sourceVideo.pause();
+  ui.sourceVideo.removeAttribute('src');
+  ui.sourceVideo.load();
+  if (state.videoUrl) {
+    URL.revokeObjectURL(state.videoUrl);
+    state.videoUrl = null;
+  }
+  demo.pause();
+
+  state.sourceType = 'none';
+  state.sourceTitle = '';
+  state.lastLandmarks = null;
+  state.lastAnalysis = null;
+  state.scannedFrames = [];
+  resetTrailsAndHistory();
+  drawing.clear();
+  renderSessionSummary(null);
+  renderCoachingPanel(null);
+  renderCurrentFrame();
+  if (keepTab) syncWorkspaceVisibility();
+}
+
+/* ---------------- Mode & Config Sync ---------------- */
+
+function updateSubModeOptions() {
+  const modeObj = SPORT.modes.find((m) => m.id === state.mode) || SPORT.modes[0];
+  ui.subModeSelect.innerHTML = modeObj.subModes
+    .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`)
+    .join('');
+  if (!modeObj.subModes.some((s) => s.id === state.subMode)) {
+    state.subMode = modeObj.subModes[0].id;
+  }
+  ui.subModeSelect.value = state.subMode;
+}
+
+function updateCameraTip() {
+  const angleObj = SPORT.cameraAngles.find((a) => a.id === state.cameraAngle) || SPORT.cameraAngles[0];
+  ui.cameraTipText.textContent = `${angleObj.label} tip: ${angleObj.tip}`;
+}
+
+function syncConfigButtons() {
+  ui.modeControl.querySelectorAll('[data-mode]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.mode === state.mode);
+  });
+  ui.handednessControl.querySelectorAll('[data-hand]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.hand === state.handedness);
+  });
+  ui.cameraAngleControl.querySelectorAll('[data-angle]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.angle === state.cameraAngle);
+  });
+  updateSubModeOptions();
+  updateCameraTip();
+}
+
+function reanalyzeCurrentFrame() {
+  if (state.lastLandmarks) {
+    analyzeAndApply(state.lastLandmarks, getCurrentTime(), { updatePanelNow: true });
+    if (state.sourceType === 'demo') {
+      buildDemoSummary();
+    } else if (state.scannedFrames.length > 0) {
+      const recalculated = state.scannedFrames.map((f) => ({
+        time: f.time,
+        landmarks: f.landmarks,
+        analysis: SPORT.analyzeFrame(f.landmarks, getCricketOptions()),
+      }));
+      state.scannedFrames = recalculated;
+      renderSessionSummary(SPORT.summarizeSession(recalculated, getCricketOptions()));
+    }
+  } else {
+    renderCurrentFrame();
+  }
+}
+
+/* ---------------- Demo Mode ---------------- */
+
+function buildDemoSummary() {
+  const meta = demo.getMeta();
+  const savedTime = demo.currentTime;
+  const wasPaused = demo.paused;
+  demo.pause();
+
+  const records = [];
+  const step = 1 / 20;
+  for (let t = 0; t <= meta.duration; t += step) {
+    demo.seek(t);
+    const lm = demo.getCurrentLandmarks();
+    const analysis = SPORT.analyzeFrame(lm, { ...getCricketOptions(), history: records });
+    records.push({ time: Number(t.toFixed(2)), landmarks: lm, analysis });
+  }
+
+  demo.seek(savedTime);
+  if (!wasPaused) demo.play();
+
+  const summary = SPORT.summarizeSession(records, getCricketOptions());
+  renderSessionSummary(summary);
+}
+
+function loadDemo(demoId) {
+  closeActiveSource({ keepTab: false });
+  switchTab('analyze', { keepSource: true });
+
+  demo.load(demoId);
+  const meta = demo.getMeta();
+  state.mode = meta.mode;
+  state.subMode = meta.subMode;
+  state.handedness = meta.handedness;
+  state.cameraAngle = meta.cameraAngle;
+  syncConfigButtons();
+
+  state.sourceType = 'demo';
+  state.sourceTitle = `${meta.title} (Demo)`;
+  setEngineStatus('demo', 'Demo Mode');
+
+  demo.setPlaybackRate(state.playbackRate);
+  demo.seek(0);
+  buildDemoSummary();
+  demo.play();
+  syncWorkspaceVisibility();
+  updatePlayPauseUI();
+  updateTimelineUI();
+
+  const lm = demo.getCurrentLandmarks();
+  analyzeAndApply(lm, 0, { updatePanelNow: true });
+  startLoop();
+  showToast(`Loaded ${meta.title} — tap key moments to inspect fixes!`, 'success');
+}
+
+/* ---------------- Video Upload & Auto-Scan ---------------- */
+
+async function loadVideoFile(file) {
+  if (!file) return;
+  closeActiveSource({ keepTab: false });
+  switchTab('analyze', { keepSource: true });
+
+  state.videoUrl = URL.createObjectURL(file);
+  ui.sourceVideo.src = state.videoUrl;
+  ui.sourceVideo.playbackRate = state.playbackRate;
+  ui.sourceVideo.loop = false;
+
+  state.sourceType = 'video';
+  state.sourceTitle = file.name;
+  syncWorkspaceVisibility();
+
+  await new Promise((resolve, reject) => {
+    const onLoaded = () => {
+      ui.sourceVideo.removeEventListener('loadeddata', onLoaded);
+      ui.sourceVideo.removeEventListener('error', onError);
+      resolve();
+    };
+    const onError = () => {
+      ui.sourceVideo.removeEventListener('loadeddata', onLoaded);
+      ui.sourceVideo.removeEventListener('error', onError);
+      reject(new Error('Could not decode this video file.'));
+    };
+    ui.sourceVideo.addEventListener('loadeddata', onLoaded);
+    ui.sourceVideo.addEventListener('error', onError);
+    ui.sourceVideo.load();
+  }).catch((err) => {
+    showToast(err.message, 'error');
+    closeActiveSource();
+  });
+
+  if (state.sourceType !== 'video') return;
+
+  await ensurePoseEngine();
+  await seekVideoTo(0);
+  updatePlayPauseUI();
+  updateTimelineUI();
+  startLoop();
+  showToast('Video ready — press Play, step frame-by-frame, or run Full Auto-Scan.', 'success');
+}
+
+function seekVideoTo(timeSec) {
+  return new Promise((resolve) => {
+    const dur = getCurrentDuration();
+    const clamped = Math.max(0, Math.min(dur || 0, timeSec));
+
+    if (state.sourceType === 'demo') {
+      demo.seek(clamped);
+      const lm = demo.getCurrentLandmarks();
+      analyzeAndApply(lm, clamped, { updatePanelNow: true });
+      updateTimelineUI();
+      resolve();
+      return;
+    }
+
+    if (state.sourceType !== 'video') {
+      resolve();
+      return;
+    }
+
+    const onSeeked = () => {
+      ui.sourceVideo.removeEventListener('seeked', onSeeked);
+      const cached = findCachedScannedFrame(clamped);
+      if (cached) {
+        analyzeAndApply(cached.landmarks, clamped, { updatePanelNow: true });
+      } else if (poseEngine.isReady()) {
+        const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: false });
+        analyzeAndApply(res.landmarks, clamped, { updatePanelNow: true });
+      } else {
+        renderCurrentFrame();
+      }
+      updateTimelineUI();
+      resolve();
+    };
+
+    if (Math.abs(ui.sourceVideo.currentTime - clamped) < 0.002 && ui.sourceVideo.readyState >= 2) {
+      onSeeked();
+      return;
+    }
+    ui.sourceVideo.addEventListener('seeked', onSeeked, { once: true });
+    ui.sourceVideo.currentTime = clamped;
+  });
+}
+
+async function runFullAutoScan() {
+  if (state.sourceType !== 'video' || state.isScanning) return;
+  const ok = await ensurePoseEngine();
+  if (!ok) return;
+
+  const dur = getCurrentDuration();
+  if (!dur || dur <= 0) {
+    showToast('Video duration unavailable.', 'error');
+    return;
+  }
+
+  ui.sourceVideo.pause();
+  updatePlayPauseUI();
+  state.isScanning = true;
+  state.scanAborted = false;
+  state.scannedFrames = [];
+  resetTrailsAndHistory();
+
+  ui.scanOverlay.hidden = false;
+  ui.scanFillBar.style.width = '0%';
+  ui.scanPctText.textContent = '0%';
+
+  // Sample ~12–15 fps capped at ~150 frames for fast mobile scanning
+  const maxSamples = 150;
+  const step = Math.max(1 / 15, dur / maxSamples);
+  const totalSteps = Math.max(1, Math.ceil(dur / step));
+  let idx = 0;
+
+  for (let t = 0; t <= dur && !state.scanAborted; t += step) {
+    await new Promise((resolve) => {
+      const done = () => {
+        const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: true });
+        if (res.landmarks) {
+          const analysis = SPORT.analyzeFrame(res.landmarks, {
+            ...getCricketOptions(),
+            history: state.scannedFrames,
+          });
+          state.scannedFrames.push({ time: Number(t.toFixed(2)), landmarks: res.landmarks, analysis });
+          state.lastLandmarks = res.landmarks;
+          state.lastAnalysis = analysis;
+        }
+        renderCurrentFrame();
+        resolve();
+      };
+      if (Math.abs(ui.sourceVideo.currentTime - t) < 0.004 && ui.sourceVideo.readyState >= 2) {
+        done();
+      } else {
+        ui.sourceVideo.addEventListener('seeked', done, { once: true });
+        ui.sourceVideo.currentTime = Math.min(t, dur);
+      }
+    });
+
+    idx += 1;
+    const pct = Math.min(100, Math.round((idx / totalSteps) * 100));
+    ui.scanFillBar.style.width = `${pct}%`;
+    ui.scanPctText.textContent = `${pct}%`;
+    ui.scanSubText.textContent = `Analyzed ${state.scannedFrames.length} frames…`;
+  }
+
+  ui.scanOverlay.hidden = true;
+  state.isScanning = false;
+
+  if (state.scannedFrames.length > 0) {
+    const summary = SPORT.summarizeSession(state.scannedFrames, getCricketOptions());
+    renderSessionSummary(summary);
+    const jumpTarget = summary.keyFrames?.[0]?.time ?? 0;
+    await seekVideoTo(jumpTarget);
+    showToast(`Full scan complete (${state.scannedFrames.length} frames analyzed)!`, 'success');
+  } else {
+    showToast('No player pose was detected in this clip.', 'error');
+  }
+
+  startLoop();
+}
+
+/* ---------------- Live Camera ---------------- */
+
+async function startLiveCamera(facingMode = 'environment') {
+  closeActiveSource({ keepTab: false });
+  switchTab('live', { keepSource: true });
+
+  const ok = await ensurePoseEngine();
+  if (!ok) {
+    showToast('Live camera requires AI model access.', 'error');
+  }
+
+  try {
+    await camera.start(ui.sourceVideo, { facingMode, fps: 60 });
+    state.sourceType = 'live';
+    state.overlays.mirror = facingMode === 'user';
+    syncOverlayButtons();
+    syncWorkspaceVisibility();
+    startLoop();
+    showToast('Live camera started — step fully into frame.', 'success');
+  } catch (err) {
+    console.error('Camera start error:', err);
+    showToast(err.message || 'Camera permission denied or unavailable.', 'error');
+    closeActiveSource();
+  }
+}
+
+/* ---------------- Recording & Export ---------------- */
+
+function startRecording({ autoStopOnEnd = false } = {}) {
+  if (state.recorder) return;
+  try {
+    state.recorder = ClipExporter.startCanvasRecording(ui.stageCanvas);
+    state.clipExportMode = autoStopOnEnd;
+    state.recStartMs = Date.now();
+    ui.recordingIndicator.hidden = false;
+    ui.recordingTimer.textContent = '00:00';
+
+    ui.btnLiveRecord.classList.add('is-recording');
+    ui.liveRecordLabel.textContent = 'Stop Recording';
+    ui.btnExportClip.classList.add('is-recording');
+    ui.exportClipLabel.textContent = 'Stop & Save Clip';
+
+    state.recTimerId = setInterval(() => {
+      ui.recordingTimer.textContent = formatTimerMMSS(Date.now() - state.recStartMs);
+    }, 250);
+
+    if (autoStopOnEnd) {
+      if (state.sourceType === 'demo') {
+        demo.seek(0);
+        demo.play();
+        updatePlayPauseUI();
+      } else if (state.sourceType === 'video') {
+        ui.sourceVideo.currentTime = 0;
+        ui.sourceVideo.play();
+        updatePlayPauseUI();
+      }
+    }
+    showToast('Recording annotated clip with stick lines…');
+  } catch (err) {
+    showToast(err.message || 'Recording is not supported in this browser.', 'error');
+  }
+}
+
+async function stopActiveRecording() {
+  if (!state.recorder) return;
+  const active = state.recorder;
+  state.recorder = null;
+  state.clipExportMode = false;
+
+  if (state.recTimerId) {
+    clearInterval(state.recTimerId);
+    state.recTimerId = null;
+  }
+  ui.recordingIndicator.hidden = true;
+  ui.btnLiveRecord.classList.remove('is-recording');
+  ui.liveRecordLabel.textContent = 'Record Live Clip';
+  ui.btnExportClip.classList.remove('is-recording');
+  ui.exportClipLabel.textContent = 'Record / Export Clip';
+
+  try {
+    const { blob, filename } = await active.stop();
+    await ClipExporter.shareOrDownload(blob, filename, 'FormLab Annotated Clip');
+    showToast(`Saved clip (${filename})`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Could not save recorded clip.', 'error');
+  }
+}
+
+function handleSaveSnapshot() {
+  if (state.sourceType === 'none') {
+    showToast('Load a clip, demo, or camera first.', 'error');
+    return;
+  }
+  renderCurrentFrame();
+  const analysisPayload = state.lastAnalysis
+    ? { ...state.lastAnalysis, score: state.lastAnalysis.overallScore }
+    : null;
+  const result = ClipExporter.exportSnapshotPNG(ui.stageCanvas, analysisPayload, {
+    title: 'FormLab Cricket Biomechanics',
+    mode: state.mode,
+    subMode: getSubModeLabel(),
+    phase: state.lastAnalysis?.phase || '',
+    score: state.lastAnalysis?.overallScore,
+    overallStatus: state.lastAnalysis?.overallStatus,
+    autoDownload: true,
+  });
+  showToast(`Snapshot saved (${result.filename})`, 'success');
+}
+
+/* ---------------- Saved Sessions ---------------- */
+
+async function refreshSessionsUI() {
+  const sessions = await store.list();
+  ui.sessionsCountBadge.textContent = String(sessions.length);
+  ui.sessionsCountBadge.hidden = sessions.length === 0;
+  ui.sessionsEmptyState.hidden = sessions.length > 0;
+
+  if (sessions.length === 0) {
+    ui.sessionsGrid.innerHTML = '';
+    return;
+  }
+
+  ui.sessionsGrid.innerHTML = sessions
+    .map((s) => {
+      const score = Math.round(s.score ?? 0);
+      const status = s.overallStatus || (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix');
+      const dateStr = s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '';
+      const fixes = Array.isArray(s.summary?.topFixes) ? s.summary.topFixes : [];
+      return `
+        <article class="session-card" data-session-id="${escapeHtml(s.id)}">
+          <div class="session-thumb-wrap">
+            ${s.thumbnailDataUrl ? `<img class="session-thumb" src="${s.thumbnailDataUrl}" alt="${escapeHtml(s.title || 'Session snapshot')}">` : ''}
+            <span class="session-score-badge status-${escapeHtml(status)}">${score}/100</span>
+          </div>
+          <div class="session-body">
+            <div class="session-title-row">
+              <h3 class="session-name">${escapeHtml(s.playerName || s.title || 'Cricket Session')}</h3>
+              <span class="session-date">${escapeHtml(dateStr)}</span>
+            </div>
+            <div class="session-tags">
+              <span class="session-tag">${escapeHtml(s.mode === 'batting' ? 'Batting' : 'Bowling')}</span>
+              <span class="session-tag">${escapeHtml(s.subMode || '')}</span>
+              <span class="session-tag">${escapeHtml(s.handedness === 'left' ? 'Left-Handed' : 'Right-Handed')}</span>
+              <span class="session-tag">${escapeHtml(s.cameraAngle === 'front' ? 'Front-On' : 'Side-On')}</span>
+            </div>
+            ${s.note ? `<p class="session-note">${escapeHtml(s.note)}</p>` : ''}
+            ${
+              fixes.length > 0
+                ? `<details class="session-details">
+                    <summary>Priority Fixes (${fixes.length})</summary>
+                    <ul class="session-details-list">
+                      ${fixes.map((f) => `<li><strong>${escapeHtml(f.name)}:</strong> ${escapeHtml(f.fix || f.summary || '')}</li>`).join('')}
+                    </ul>
+                  </details>`
+                : ''
+            }
+            <div class="session-card-actions">
+              <button type="button" class="mini-text-btn" data-copy-session="${escapeHtml(s.id)}">Copy Report</button>
+              <button type="button" class="mini-text-btn" data-delete-session="${escapeHtml(s.id)}">Delete</button>
+            </div>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+function buildTextReport({ playerName = '', mode, subMode, handedness, cameraAngle, summary, analysis, note = '' }) {
+  const lines = [
+    `FormLab Cricket Biomechanics Report`,
+    `Date: ${new Date().toLocaleDateString()}`,
+    playerName ? `Player: ${playerName}` : null,
+    `Action: ${mode === 'batting' ? 'Batting' : 'Bowling'} (${subMode}) · ${handedness === 'left' ? 'Left-Handed' : 'Right-Handed'} · ${cameraAngle === 'front' ? 'Front/Back-On' : 'Side-On'}`,
+    `Overall Score: ${Math.round(summary?.overallScore ?? analysis?.overallScore ?? 0)}/100`,
+    note ? `Coach Note: ${note}` : null,
+    '',
+  ].filter((l) => l !== null);
+
+  if (summary?.topFixes?.length) {
+    lines.push('TOP PRIORITY FIXES:');
+    for (const f of summary.topFixes) {
+      lines.push(`- ${f.name} (${f.worstValue ?? ''}, target ${f.targetText ?? ''}): ${f.fix || f.summary}`);
+      if (f.drill) lines.push(`  Drill: ${f.drill}`);
+    }
+    lines.push('');
+  } else if (analysis?.metrics?.length) {
+    lines.push('MEASURED JOINTS & ANGLES:');
+    for (const m of analysis.metrics) {
+      lines.push(`- ${m.name}: ${m.displayValue} (Target ${m.targetText}) [${m.status.toUpperCase()}] — ${m.fix || m.summary}`);
+    }
+    lines.push('');
+  }
+
+  if (summary?.strengths?.length) {
+    lines.push('STRENGTHS:');
+    for (const s of summary.strengths) {
+      lines.push(`- ${s.name} (${s.displayValue}): ${s.summary}`);
+    }
+  }
+  return lines.join('\n').trim();
+}
+
+async function copyText(text, successMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(successMsg, 'success');
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast(successMsg, 'success');
+  }
+}
+
+/* ---------------- Tab & Overlay UI Helpers ---------------- */
+
+function switchTab(tab, { keepSource = false } = {}) {
+  if (!keepSource && state.sourceType === 'live' && tab !== 'live') {
+    closeActiveSource({ keepTab: false });
+  }
+  state.tab = tab;
+  document.querySelectorAll('.nav-tab').forEach((btn) => {
+    const active = btn.dataset.tab === tab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  syncWorkspaceVisibility();
+  if (tab === 'sessions') refreshSessionsUI();
+}
+
+function syncOverlayButtons() {
+  document.querySelectorAll('[data-overlay]').forEach((btn) => {
+    const key = btn.dataset.overlay;
+    const on = Boolean(state.overlays[key]);
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
+
+/* ---------------- Event Listeners ---------------- */
+
+function bindEvents() {
+  // Primary tabs
+  document.querySelectorAll('.nav-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Model quality toggle
+  document.querySelectorAll('[data-quality]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const q = btn.dataset.quality;
+      if (q === state.quality) return;
+      state.quality = q;
+      document.querySelectorAll('[data-quality]').forEach((b) => b.classList.toggle('is-active', b.dataset.quality === q));
+      if (state.sourceType !== 'demo') {
+        await ensurePoseEngine();
+      }
+    });
+  });
+
+  // Cricket configuration controls
+  ui.modeControl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mode]');
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    syncConfigButtons();
+    reanalyzeCurrentFrame();
+  });
+
+  ui.subModeSelect.addEventListener('change', () => {
+    state.subMode = ui.subModeSelect.value;
+    reanalyzeCurrentFrame();
+  });
+
+  ui.handednessControl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-hand]');
+    if (!btn) return;
+    state.handedness = btn.dataset.hand;
+    syncConfigButtons();
+    reanalyzeCurrentFrame();
+  });
+
+  ui.cameraAngleControl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-angle]');
+    if (!btn) return;
+    state.cameraAngle = btn.dataset.angle;
+    syncConfigButtons();
+    reanalyzeCurrentFrame();
+  });
+
+  // Empty state & Live start buttons
+  ui.btnUploadVideo.addEventListener('click', () => ui.videoFileInput.click());
+  ui.btnReplaceVideo.addEventListener('click', () => ui.videoFileInput.click());
+  ui.videoFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) loadVideoFile(file);
+    ui.videoFileInput.value = '';
+  });
+
+  ui.btnLaunchLive.addEventListener('click', () => startLiveCamera('environment'));
+  ui.btnStartCamera.addEventListener('click', () => startLiveCamera('environment'));
+  ui.btnStartCameraFront.addEventListener('click', () => startLiveCamera('user'));
+  ui.btnDemoBowling.addEventListener('click', () => loadDemo('bowling-demo'));
+  ui.btnDemoBatting.addEventListener('click', () => loadDemo('batting-demo'));
+  ui.btnExitSource.addEventListener('click', () => closeActiveSource());
+
+  // Live controls
+  ui.btnStopCamera.addEventListener('click', () => closeActiveSource());
+  ui.btnFlipCamera.addEventListener('click', async () => {
+    try {
+      await camera.flip(ui.sourceVideo);
+      state.overlays.mirror = camera.getFacingMode() === 'user';
+      syncOverlayButtons();
+      syncWorkspaceVisibility();
+    } catch (err) {
+      showToast('Could not flip camera on this device.', 'error');
+    }
+  });
+  ui.btnLiveRecord.addEventListener('click', () => {
+    if (state.recorder) stopActiveRecording();
+    else startRecording({ autoStopOnEnd: false });
+  });
+  ui.btnLiveSnapshot.addEventListener('click', handleSaveSnapshot);
+
+  // Overlay toggles
+  document.querySelectorAll('[data-overlay]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.overlay;
+      state.overlays[key] = !state.overlays[key];
+      syncOverlayButtons();
+      renderCurrentFrame();
+    });
+  });
+
+  // Video playback & timeline
+  ui.btnPlayPause.addEventListener('click', () => {
+    if (state.sourceType === 'demo') {
+      if (demo.paused) demo.play();
+      else demo.pause();
+      updatePlayPauseUI();
+    } else if (state.sourceType === 'video') {
+      if (ui.sourceVideo.paused) {
+        if (ui.sourceVideo.ended) ui.sourceVideo.currentTime = 0;
+        ui.sourceVideo.play();
+      } else {
+        ui.sourceVideo.pause();
+      }
+      updatePlayPauseUI();
+    }
+  });
+
+  ui.sourceVideo.addEventListener('ended', () => {
+    updatePlayPauseUI();
+    if (state.clipExportMode && state.recorder) {
+      stopActiveRecording();
+    }
+  });
+
+  ui.btnStepBack.addEventListener('click', () => {
+    if (state.sourceType === 'demo') {
+      demo.pause();
+      demo.stepFrame(-1);
+      updatePlayPauseUI();
+      analyzeAndApply(demo.getCurrentLandmarks(), demo.currentTime, { updatePanelNow: true });
+      updateTimelineUI();
+    } else if (state.sourceType === 'video') {
+      ui.sourceVideo.pause();
+      updatePlayPauseUI();
+      seekVideoTo(ui.sourceVideo.currentTime - FRAME_STEP_SEC);
+    }
+  });
+
+  ui.btnStepForward.addEventListener('click', () => {
+    if (state.sourceType === 'demo') {
+      demo.pause();
+      demo.stepFrame(1);
+      updatePlayPauseUI();
+      analyzeAndApply(demo.getCurrentLandmarks(), demo.currentTime, { updatePanelNow: true });
+      updateTimelineUI();
+    } else if (state.sourceType === 'video') {
+      ui.sourceVideo.pause();
+      updatePlayPauseUI();
+      seekVideoTo(ui.sourceVideo.currentTime + FRAME_STEP_SEC);
+    }
+  });
+
+  ui.speedPills.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rate]');
+    if (!btn) return;
+    state.playbackRate = Number(btn.dataset.rate) || 1;
+    ui.speedPills.querySelectorAll('[data-rate]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    demo.setPlaybackRate(state.playbackRate);
+    ui.sourceVideo.playbackRate = state.playbackRate;
+  });
+
+  ui.timelineScrubber.addEventListener('input', () => {
+    state.isScrubbing = true;
+    const dur = getCurrentDuration();
+    const target = (Number(ui.timelineScrubber.value) / 1000) * dur;
+    if (state.sourceType === 'demo') demo.pause();
+    else if (state.sourceType === 'video') ui.sourceVideo.pause();
+    updatePlayPauseUI();
+    seekVideoTo(target);
+  });
+
+  ui.timelineScrubber.addEventListener('change', () => {
+    state.isScrubbing = false;
+  });
+
+  // Jump to key moments (both timeline markers and summary chips)
+  document.addEventListener('click', (e) => {
+    const jumpBtn = e.target.closest('[data-jump-time]');
+    if (!jumpBtn) return;
+    const t = Number(jumpBtn.dataset.jumpTime);
+    if (!Number.isFinite(t)) return;
+    if (state.sourceType === 'demo') demo.pause();
+    else if (state.sourceType === 'video') ui.sourceVideo.pause();
+    updatePlayPauseUI();
+    seekVideoTo(t);
+  });
+
+  ui.btnAutoScan.addEventListener('click', runFullAutoScan);
+  ui.btnCancelScan.addEventListener('click', () => {
+    state.scanAborted = true;
+  });
+
+  // Drawing tools
+  ui.drawingTools.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tool]');
+    if (!btn) return;
+    const tool = btn.dataset.tool;
+    drawing.setTool(tool);
+    ui.drawingTools.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    ui.stageCanvas.classList.toggle('tool-active', tool !== 'none');
+    ui.drawingHint.hidden = tool !== 'angle';
+  });
+
+  ui.colorSwatches.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-color]');
+    if (!btn) return;
+    drawing.setColor(btn.dataset.color);
+    ui.colorSwatches.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('is-active', b === btn));
+  });
+
+  ui.btnDrawUndo.addEventListener('click', () => {
+    drawing.undo();
+    renderCurrentFrame();
+  });
+  ui.btnDrawClear.addEventListener('click', () => {
+    drawing.clear();
+    renderCurrentFrame();
+  });
+
+  // Export & Save Session
+  ui.btnSaveSnapshot.addEventListener('click', handleSaveSnapshot);
+  ui.btnExportClip.addEventListener('click', () => {
+    if (state.recorder) stopActiveRecording();
+    else startRecording({ autoStopOnEnd: true });
+  });
+
+  ui.btnOpenSaveSession.addEventListener('click', () => {
+    ui.savePreviewMode.textContent = `Cricket · ${state.mode === 'batting' ? 'Batting' : 'Bowling'} (${getSubModeLabel()})`;
+    const sc = state.sessionSummary?.overallScore ?? state.lastAnalysis?.overallScore;
+    ui.savePreviewScore.textContent = sc != null ? `Score: ${Math.round(sc)}/100` : 'Score: —';
+    ui.saveSessionModal.hidden = false;
+    ui.playerNameInput.focus();
+  });
+
+  const closeModal = () => {
+    ui.saveSessionModal.hidden = true;
+  };
+  ui.btnCloseSaveModal.addEventListener('click', closeModal);
+  ui.btnCancelSaveModal.addEventListener('click', closeModal);
+  ui.saveSessionModal.addEventListener('click', (e) => {
+    if (e.target === ui.saveSessionModal) closeModal();
+  });
+
+  ui.saveSessionForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    renderCurrentFrame();
+    const thumb = ui.stageCanvas.toDataURL('image/jpeg', 0.72);
+    const score = state.sessionSummary?.overallScore ?? state.lastAnalysis?.overallScore ?? 0;
+    const status =
+      state.sessionSummary?.overallStatus ??
+      state.lastAnalysis?.overallStatus ??
+      (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix');
+
+    await store.save({
+      title: state.sourceTitle || `${state.mode === 'batting' ? 'Batting' : 'Bowling'} Analysis`,
+      playerName: ui.playerNameInput.value.trim(),
+      note: ui.sessionNoteInput.value.trim(),
+      sport: 'cricket',
+      mode: state.mode,
+      subMode: getSubModeLabel(),
+      handedness: state.handedness,
+      cameraAngle: state.cameraAngle,
+      score: Math.round(score),
+      overallStatus: status,
+      thumbnailDataUrl: thumb,
+      summary: state.sessionSummary || {
+        overallScore: Math.round(score),
+        overallStatus: status,
+        topFixes: (state.lastAnalysis?.metrics || [])
+          .filter((m) => m.status === 'fix' || m.status === 'watch')
+          .map((m) => ({
+            name: m.name,
+            worstValue: m.displayValue,
+            targetText: m.targetText,
+            fix: m.fix,
+            summary: m.summary,
+            drill: m.drill,
+          })),
+      },
+    });
+
+    ui.playerNameInput.value = '';
+    ui.sessionNoteInput.value = '';
+    closeModal();
+    await refreshSessionsUI();
+    showToast('Session saved privately to this device!', 'success');
+  });
+
+  // Expand/collapse metric cards
+  ui.metricsList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-toggle-metric]');
+    if (!btn) return;
+    const id = btn.dataset.toggleMetric;
+    const item = btn.closest('.metric-item');
+    const body = item?.querySelector('.metric-body');
+    if (!item || !body) return;
+    const willOpen = body.hidden;
+    body.hidden = !willOpen;
+    item.classList.toggle('is-open', willOpen);
+    btn.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+      state.openMetricIds.add(id);
+      state.openMetricIds.delete(`closed:${id}`);
+    } else {
+      state.openMetricIds.delete(id);
+      state.openMetricIds.add(`closed:${id}`);
+    }
+  });
+
+  // Copy full report
+  ui.btnCopyReport.addEventListener('click', () => {
+    const text = buildTextReport({
+      mode: state.mode,
+      subMode: getSubModeLabel(),
+      handedness: state.handedness,
+      cameraAngle: state.cameraAngle,
+      summary: state.sessionSummary,
+      analysis: state.lastAnalysis,
+    });
+    copyText(text, 'Coaching report copied to clipboard!');
+  });
+
+  // Saved Sessions actions
+  ui.btnNewAnalysisFromSessions.addEventListener('click', () => switchTab('analyze'));
+  ui.btnGoAnalyze.addEventListener('click', () => switchTab('analyze'));
+  ui.sessionsGrid.addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-delete-session]');
+    if (delBtn) {
+      await store.remove(delBtn.dataset.deleteSession);
+      await refreshSessionsUI();
+      showToast('Session deleted.');
+      return;
+    }
+    const copyBtn = e.target.closest('[data-copy-session]');
+    if (copyBtn) {
+      const sessions = await store.list();
+      const s = sessions.find((item) => item.id === copyBtn.dataset.copySession);
+      if (s) {
+        const text = buildTextReport({
+          playerName: s.playerName,
+          mode: s.mode,
+          subMode: s.subMode,
+          handedness: s.handedness,
+          cameraAngle: s.cameraAngle,
+          summary: s.summary,
+          note: s.note,
+        });
+        copyText(text, 'Session report copied!');
+      }
+    }
+  });
+
+  // Desktop keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (state.sourceType !== 'video' && state.sourceType !== 'demo') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      ui.btnPlayPause.click();
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      ui.btnStepBack.click();
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      ui.btnStepForward.click();
+    }
+  });
+
+  window.addEventListener('resize', () => renderCurrentFrame());
+}
+
+/* ---------------- Boot ---------------- */
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+async function init() {
+  syncConfigButtons();
+  syncOverlayButtons();
+  syncWorkspaceVisibility();
+  bindEvents();
+  registerServiceWorker();
+  renderCurrentFrame();
+  await refreshSessionsUI();
+
+  // Warm up MediaPipe Pose in background so Live & Video modes start instantly
+  ensurePoseEngine();
+}
+
+init();

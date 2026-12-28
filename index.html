@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0A84FF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FormLab">
+  <meta name="description" content="Live and slow-motion cricket biomechanics analyzer with stick-skeleton tracking, joint angles, and plain-English coaching fixes.">
+  <title>FormLab — Sports Biomechanics</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sticky Header -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="36" height="36" rx="10" fill="url(#brandGrad)"/>
+              <circle cx="18" cy="9.5" r="2.75" fill="#FFFFFF"/>
+              <path d="M18 13.5V21.5M18 15.5L11.5 18.5M18 15.5L25 12M18 21.5L13 28.5M18 21.5L23.5 28" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M22.5 15.5C24.2 15.5 25.5 16.8 25.5 18.5" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round"/>
+              <defs>
+                <linearGradient id="brandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#0A84FF"/>
+                  <stop offset="1" stop-color="#0055D4"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 class="brand-title">FormLab</h1>
+            <span class="brand-subtitle">Sports Biomechanics</span>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <!-- Sport Switcher -->
+          <div class="sport-switcher" role="group" aria-label="Sport selection">
+            <button type="button" class="sport-pill is-active" data-sport="cricket" aria-pressed="true">
+              <span aria-hidden="true">🏏</span> Cricket
+            </button>
+            <button type="button" class="sport-pill is-disabled" disabled title="More sports coming soon">
+              More Sports Soon
+            </button>
+          </div>
+
+          <!-- Tracking Quality Toggle -->
+          <div class="segmented-control quality-control" role="group" aria-label="Tracking quality">
+            <button type="button" class="seg-btn is-active" data-quality="lite" title="Faster tracking, great for phones">Fast</button>
+            <button type="button" class="seg-btn" data-quality="full" title="Higher accuracy joint tracking">Accurate</button>
+          </div>
+
+          <!-- AI Engine Status Pill -->
+          <div id="engineStatusPill" class="status-pill status-loading" role="status" aria-live="polite">
+            <span class="status-dot"></span>
+            <span id="engineStatusText">Loading AI…</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="primary-nav" aria-label="Primary sections">
+        <div class="nav-tabs" role="tablist">
+          <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-tab="analyze" id="tabAnalyze">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 7.5L13 10L8.5 12.5V7.5Z" fill="currentColor"/></svg>
+            <span>Analyze Video</span>
+          </button>
+          <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="live" id="tabLive">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="currentColor"/><path d="M5.5 6.2A6.5 6.5 0 0 0 5.5 13.8M14.5 6.2A6.5 6.5 0 0 1 14.5 13.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span>Live Camera</span>
+          </button>
+          <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="sessions" id="tabSessions">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 4.5H15.5V15.5H4.5V4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 8.5H12.5M7.5 11.5H11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span>Saved Sessions</span>
+            <span id="sessionsCountBadge" class="tab-badge" hidden>0</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Analyze & Live Workspace -->
+      <section id="workspaceView" class="workspace-view">
+        <!-- Cricket Configuration Strip -->
+        <div class="config-card">
+          <div class="config-row">
+            <div class="config-group">
+              <span class="config-label">Action</span>
+              <div class="segmented-control" id="modeControl" role="group" aria-label="Cricket action">
+                <button type="button" class="seg-btn is-active" data-mode="bowling">Bowling</button>
+                <button type="button" class="seg-btn" data-mode="batting">Batting</button>
+              </div>
+            </div>
+
+            <div class="config-group config-select-group">
+              <label class="config-label" for="subModeSelect">Style</label>
+              <select id="subModeSelect" class="ios-select" aria-label="Action style">
+                <option value="fast">Fast / Medium</option>
+                <option value="spin">Spin</option>
+              </select>
+            </div>
+
+            <div class="config-group">
+              <span class="config-label">Hand</span>
+              <div class="segmented-control" id="handednessControl" role="group" aria-label="Handedness">
+                <button type="button" class="seg-btn is-active" data-hand="right">Right-Handed</button>
+                <button type="button" class="seg-btn" data-hand="left">Left-Handed</button>
+              </div>
+            </div>
+
+            <div class="config-group">
+              <span class="config-label">Camera Angle</span>
+              <div class="segmented-control" id="cameraAngleControl" role="group" aria-label="Camera angle">
+                <button type="button" class="seg-btn is-active" data-angle="side">Side-On</button>
+                <button type="button" class="seg-btn" data-angle="front">Front / Back-On</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="camera-tip-bar" id="cameraTipBar">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 9V13.5M10 6.5H10.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span id="cameraTipText">Side-On tip: Place the camera waist-high, 6–8 m to the side, so the full body from head to feet stays in frame.</span>
+          </div>
+        </div>
+
+        <!-- Two-Column Workspace Grid -->
+        <div class="workspace-grid">
+          <!-- Left Column: Video/Camera Cinema Stage & Controls -->
+          <div class="stage-column">
+            <!-- Cinema Stage -->
+            <div class="stage-card" id="stageCard">
+              <video id="sourceVideo" class="hidden-media" playsinline muted preload="auto" crossorigin="anonymous"></video>
+              <input type="file" id="videoFileInput" class="hidden-media" accept="video/*">
+
+              <canvas id="stageCanvas" class="stage-canvas" width="960" height="540"></canvas>
+
+              <!-- Floating Top Bar Inside Stage (when active) -->
+              <div class="stage-top-bar" id="stageTopBar" hidden>
+                <div class="stage-source-pill">
+                  <span class="source-badge-dot" id="sourceBadgeDot"></span>
+                  <span id="sourceTitleText">Ready</span>
+                </div>
+                <div class="stage-top-actions">
+                  <div class="recording-indicator" id="recordingIndicator" hidden>
+                    <span class="rec-dot"></span>
+                    <span id="recordingTimer">00:00</span>
+                  </div>
+                  <button type="button" class="stage-mini-btn" id="btnReplaceVideo" hidden>Change Video</button>
+                  <button type="button" class="stage-mini-btn" id="btnExitSource" hidden>Close</button>
+                </div>
+              </div>
+
+              <!-- Empty State Overlay (Analyze Video) -->
+              <div class="stage-overlay" id="emptyStateOverlay">
+                <div class="empty-state-content">
+                  <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none">
+                      <circle cx="24" cy="12" r="4" stroke="#60A5FA" stroke-width="2.5"/>
+                      <path d="M24 16V29M24 20L14 25M24 20L34 14M24 29L16 40M24 29L33 39" stroke="#F8FAFC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M29.5 19.5C31.8 20.5 33 22.8 32.5 25.5" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                  <h2 class="empty-title">Analyze Your Cricket Action</h2>
+                  <p class="empty-desc">Upload a slow-motion clip, point your live camera, or try a built-in demo to see live stick-lines, joint angles, and instant fixes.</p>
+
+                  <div class="empty-actions-grid">
+                    <button type="button" class="hero-btn hero-btn-primary" id="btnUploadVideo">
+                      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 13V4M10 4L6.5 7.5M10 4L13.5 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 13.5V15C3.5 15.8 4.2 16.5 5 16.5H15C15.8 16.5 16.5 15.8 16.5 15V13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                      <span>Upload / Choose Video</span>
+                    </button>
+
+                    <button type="button" class="hero-btn hero-btn-dark" id="btnLaunchLive">
+                      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="5" width="11" height="10" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M13.5 8.5L17.5 6.5V13.5L13.5 11.5V8.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                      <span>Start Live Camera</span>
+                    </button>
+
+                    <button type="button" class="hero-btn hero-btn-subtle" id="btnDemoBowling">
+                      <span class="demo-emoji" aria-hidden="true">🏏</span>
+                      <span>Try Bowling Demo</span>
+                    </button>
+
+                    <button type="button" class="hero-btn hero-btn-subtle" id="btnDemoBatting">
+                      <span class="demo-emoji" aria-hidden="true">🎯</span>
+                      <span>Try Batting Demo</span>
+                    </button>
+                  </div>
+                  <p class="empty-hint">Works 100% privately on your device — videos never leave your browser.</p>
+                </div>
+              </div>
+
+              <!-- Live Camera Idle Overlay -->
+              <div class="stage-overlay" id="liveIdleOverlay" hidden>
+                <div class="empty-state-content">
+                  <div class="empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none">
+                      <rect x="8" y="13" width="24" height="22" rx="4" stroke="#60A5FA" stroke-width="2.5"/>
+                      <path d="M32 20L41 15.5V32.5L32 28V20Z" stroke="#F8FAFC" stroke-width="2.5" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <h2 class="empty-title">Live Biomechanics Camera</h2>
+                  <p class="empty-desc">See stick-figure alignment, live joint angles, and coaching cues in real time. Record clips with stick lines burned in.</p>
+                  <div class="live-start-actions">
+                    <button type="button" class="hero-btn hero-btn-primary" id="btnStartCamera">
+                      <span>Start Camera</span>
+                    </button>
+                    <button type="button" class="hero-btn hero-btn-dark" id="btnStartCameraFront">
+                      <span>Use Front Camera</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Full Auto-Scan Progress Bar -->
+              <div class="scan-overlay" id="scanOverlay" hidden>
+                <div class="scan-card">
+                  <div class="scan-header">
+                    <span class="scan-title" id="scanStatusTitle">Scanning full clip…</span>
+                    <span class="scan-pct" id="scanPctText">0%</span>
+                  </div>
+                  <div class="scan-track">
+                    <div class="scan-fill" id="scanFillBar" style="width: 0%"></div>
+                  </div>
+                  <div class="scan-footer">
+                    <span class="scan-sub" id="scanSubText">Measuring joint angles frame by frame</span>
+                    <button type="button" class="scan-cancel-btn" id="btnCancelScan">Stop</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Camera Controls Bar -->
+            <div class="control-card live-controls-bar" id="liveControlsBar" hidden>
+              <button type="button" class="action-btn btn-danger-soft" id="btnStopCamera">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor"/></svg>
+                <span>Stop Camera</span>
+              </button>
+              <button type="button" class="action-btn" id="btnFlipCamera">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 8.5A5.5 5.5 0 0 1 14 5.5L15.5 7M15.5 11.5A5.5 5.5 0 0 1 6 14.5L4.5 13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M15.5 4V7H12.5M4.5 16V13H7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Flip Camera</span>
+              </button>
+              <button type="button" class="action-btn btn-primary" id="btnLiveRecord">
+                <span class="btn-rec-dot" aria-hidden="true"></span>
+                <span id="liveRecordLabel">Record Live Clip</span>
+              </button>
+              <button type="button" class="action-btn" id="btnLiveSnapshot">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="5.5" width="14" height="10.5" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10.8" r="2.6" stroke="currentColor" stroke-width="1.6"/><path d="M7.5 5.5L8.5 3.8H11.5L12.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                <span>Save Snapshot</span>
+              </button>
+            </div>
+
+            <!-- Quick Visual Overlay Toggles -->
+            <div class="overlay-toggles-bar" role="group" aria-label="Visual overlays">
+              <button type="button" class="toggle-pill is-on" data-overlay="showSkeleton" aria-pressed="true">Skeleton</button>
+              <button type="button" class="toggle-pill is-on" data-overlay="showAngles" aria-pressed="true">Angles</button>
+              <button type="button" class="toggle-pill is-on" data-overlay="showGuides" aria-pressed="true">Guides</button>
+              <button type="button" class="toggle-pill is-on" data-overlay="showTrail" aria-pressed="true">Motion Trail</button>
+              <button type="button" class="toggle-pill" data-overlay="showCameraGuide" aria-pressed="false">Framing Guide</button>
+              <button type="button" class="toggle-pill" data-overlay="mirror" aria-pressed="false">Mirror</button>
+            </div>
+
+            <!-- Video / Demo Playback & Timeline Bar -->
+            <div class="control-card playback-card" id="playbackCard" hidden>
+              <div class="timeline-header">
+                <span class="time-readout" id="timeReadout">0:00.0 / 0:00.0</span>
+                <div class="timeline-marker-legend" id="timelineMarkerLegend" hidden>
+                  <span class="legend-hint">Tap markers to jump to key moments</span>
+                </div>
+              </div>
+
+              <div class="scrubber-wrap">
+                <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" max="1000" value="0" step="1" aria-label="Video timeline">
+                <div class="timeline-markers" id="timelineMarkers" aria-label="Key moment markers"></div>
+              </div>
+
+              <div class="transport-row">
+                <div class="transport-primary">
+                  <button type="button" class="icon-pill-btn btn-play" id="btnPlayPause" aria-label="Play or pause">
+                    <svg id="iconPlay" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6.5 4.8L15.5 10L6.5 15.2V4.8Z" fill="currentColor"/></svg>
+                    <svg id="iconPause" viewBox="0 0 20 20" fill="none" aria-hidden="true" hidden><rect x="5.5" y="4.5" width="3.2" height="11" rx="1" fill="currentColor"/><rect x="11.3" y="4.5" width="3.2" height="11" rx="1" fill="currentColor"/></svg>
+                    <span id="playPauseLabel">Play</span>
+                  </button>
+
+                  <button type="button" class="icon-pill-btn" id="btnStepBack" title="Step back 1 frame (Left Arrow)">−1 Frame</button>
+                  <button type="button" class="icon-pill-btn" id="btnStepForward" title="Step forward 1 frame (Right Arrow)">+1 Frame</button>
+                </div>
+
+                <div class="transport-secondary">
+                  <div class="speed-pills" id="speedPills" role="group" aria-label="Playback speed">
+                    <button type="button" class="speed-pill" data-rate="0.1">0.1×</button>
+                    <button type="button" class="speed-pill" data-rate="0.25">0.25×</button>
+                    <button type="button" class="speed-pill" data-rate="0.5">0.5×</button>
+                    <button type="button" class="speed-pill is-active" data-rate="1">1×</button>
+                  </div>
+
+                  <button type="button" class="action-btn btn-primary-soft" id="btnAutoScan" hidden>
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 7V5.5C4 4.7 4.7 4 5.5 4H7M13 4H14.5C15.3 4 16 4.7 16 5.5V7M16 13V14.5C16 15.3 15.3 16 14.5 16H13M7 16H5.5C4.7 16 4 15.3 4 14.5V13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6.5 10H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    <span id="autoScanLabel">Full Auto-Scan</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Coach Drawing Toolbar (Video & Demo Mode) -->
+            <div class="control-card drawing-card" id="drawingCard" hidden>
+              <div class="drawing-row">
+                <div class="drawing-tools" id="drawingTools" role="group" aria-label="Drawing tools">
+                  <button type="button" class="tool-btn is-active" data-tool="none" title="Cursor (no drawing)">Cursor</button>
+                  <button type="button" class="tool-btn" data-tool="pen" title="Freehand pen">Pen</button>
+                  <button type="button" class="tool-btn" data-tool="line" title="Straight reference line">Line</button>
+                  <button type="button" class="tool-btn" data-tool="circle" title="Highlight circle">Circle</button>
+                  <button type="button" class="tool-btn" data-tool="angle" title="Measure a custom angle with 3 taps">Custom Angle</button>
+                </div>
+
+                <div class="drawing-right">
+                  <div class="color-swatches" id="colorSwatches" role="group" aria-label="Drawing color">
+                    <button type="button" class="swatch is-active" data-color="#EF4444" style="--swatch:#EF4444" aria-label="Red"></button>
+                    <button type="button" class="swatch" data-color="#F59E0B" style="--swatch:#F59E0B" aria-label="Yellow"></button>
+                    <button type="button" class="swatch" data-color="#22C55E" style="--swatch:#22C55E" aria-label="Green"></button>
+                    <button type="button" class="swatch" data-color="#06B6D4" style="--swatch:#06B6D4" aria-label="Cyan"></button>
+                    <button type="button" class="swatch swatch-white" data-color="#FFFFFF" style="--swatch:#FFFFFF" aria-label="White"></button>
+                  </div>
+
+                  <div class="drawing-actions">
+                    <button type="button" class="mini-text-btn" id="btnDrawUndo">Undo</button>
+                    <button type="button" class="mini-text-btn" id="btnDrawClear">Clear</button>
+                  </div>
+                </div>
+              </div>
+              <p class="drawing-hint" id="drawingHint" hidden>Tap 3 points on the video to measure any custom angle (first point, joint vertex, then end point).</p>
+            </div>
+
+            <!-- Export & Save Bar -->
+            <div class="control-card export-card" id="exportCard" hidden>
+              <button type="button" class="action-btn" id="btnSaveSnapshot">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="5.5" width="14" height="10.5" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10.8" r="2.6" stroke="currentColor" stroke-width="1.6"/><path d="M7.5 5.5L8.5 3.8H11.5L12.5 5.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                <span>Save Snapshot</span>
+              </button>
+
+              <button type="button" class="action-btn" id="btnExportClip">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.8" fill="currentColor"/></svg>
+                <span id="exportClipLabel">Record / Export Clip</span>
+              </button>
+
+              <button type="button" class="action-btn btn-primary" id="btnOpenSaveSession">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 3.5H13.5L16.5 6.5V15.5C16.5 16.1 16.1 16.5 15.5 16.5H5C4.4 16.5 4 16.1 4 15.5V4.5C4 3.9 4.4 3.5 5 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 3.5V7.5H12.5V3.5M7 16.5V12H13V16.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                <span>Save Session</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Live Biomechanics Coaching Panel -->
+          <aside class="coaching-column" aria-label="Biomechanics coaching panel">
+            <!-- Score & Phase Card -->
+            <div class="panel-card score-card">
+              <div class="score-top">
+                <div class="score-ring-wrap">
+                  <svg class="score-ring" viewBox="0 0 96 96" aria-hidden="true">
+                    <circle class="ring-track" cx="48" cy="48" r="40" />
+                    <circle class="ring-progress" id="scoreRingProgress" cx="48" cy="48" r="40" />
+                  </svg>
+                  <div class="score-ring-center">
+                    <span class="score-value" id="scoreValue">—</span>
+                    <span class="score-max">/ 100</span>
+                  </div>
+                </div>
+
+                <div class="score-meta">
+                  <div class="score-status-row">
+                    <span class="form-status-pill status-neutral" id="formStatusPill">Ready</span>
+                  </div>
+                  <div class="phase-row">
+                    <span class="phase-label">Phase</span>
+                    <span class="phase-badge" id="phaseBadge">Waiting for clip</span>
+                  </div>
+                  <p class="score-summary-line" id="scoreSummaryLine">Load a video, start your camera, or run a demo to see live coaching feedback.</p>
+                </div>
+              </div>
+
+              <!-- ICC Elbow Extension Readout (Bowling) -->
+              <div class="icc-elbow-banner" id="iccElbowBanner" hidden>
+                <div class="icc-elbow-left">
+                  <span class="icc-tag">ICC Elbow Rule</span>
+                  <span class="icc-title" id="iccElbowTitle">Bowling Arm Extension</span>
+                </div>
+                <div class="icc-elbow-right">
+                  <span class="icc-value" id="iccElbowValue">0.0°</span>
+                  <span class="icc-limit" id="iccElbowLimit">Limit: 15°</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Joint & Angle Breakdown -->
+            <div class="panel-card metrics-card">
+              <div class="panel-card-header">
+                <h2 class="panel-title">Live Joint &amp; Angle Breakdown</h2>
+                <div class="metric-counts" id="metricCounts"></div>
+              </div>
+
+              <div class="metrics-list" id="metricsList">
+                <div class="metrics-placeholder">
+                  <p>Joint angles, posture checks, and plain-English coaching drills will appear here as soon as a player is detected.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Full Clip Summary Card -->
+            <div class="panel-card summary-card" id="summaryCard" hidden>
+              <div class="panel-card-header">
+                <div>
+                  <h2 class="panel-title">Full Clip Summary</h2>
+                  <span class="panel-subtitle" id="summaryMetaText">0 frames analyzed</span>
+                </div>
+                <button type="button" class="mini-copy-btn" id="btnCopyReport">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8" stroke="currentColor" stroke-width="1.6"/><path d="M13 7V5.5C13 4.7 12.3 4 11.5 4H5.5C4.7 4 4 4.7 4 5.5V11.5C4 12.3 4.7 13 5.5 13H7" stroke="currentColor" stroke-width="1.6"/></svg>
+                  <span>Copy Report</span>
+                </button>
+              </div>
+
+              <!-- Key Moments -->
+              <div class="summary-block" id="keyMomentsBlock" hidden>
+                <h3 class="summary-block-title">Key Moments</h3>
+                <div class="moment-chips" id="keyMomentChips"></div>
+              </div>
+
+              <!-- Top Priority Fixes -->
+              <div class="summary-block" id="topFixesBlock" hidden>
+                <h3 class="summary-block-title title-fix">Top Priority Fixes</h3>
+                <ul class="summary-list fixes-list" id="topFixesList"></ul>
+              </div>
+
+              <!-- Strengths -->
+              <div class="summary-block" id="strengthsBlock" hidden>
+                <h3 class="summary-block-title title-good">What's Working Well</h3>
+                <ul class="summary-list strengths-list" id="strengthsList"></ul>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Saved Sessions View -->
+      <section id="sessionsView" class="sessions-view" hidden>
+        <div class="sessions-header">
+          <div>
+            <h2 class="sessions-title">Saved Sessions</h2>
+            <p class="sessions-subtitle">Stored privately on this device. Review past scores, priority fixes, or copy a coaching report.</p>
+          </div>
+          <button type="button" class="action-btn btn-primary" id="btnNewAnalysisFromSessions">
+            <span>New Analysis</span>
+          </button>
+        </div>
+
+        <div id="sessionsEmptyState" class="sessions-empty-card" hidden>
+          <h3>No saved sessions yet</h3>
+          <p>After analyzing a video, demo, or live session, tap <strong>Save Session</strong> to keep a local record with a snapshot and priority fixes.</p>
+          <button type="button" class="action-btn btn-primary" id="btnGoAnalyze">Go to Analyze Video</button>
+        </div>
+
+        <div id="sessionsGrid" class="sessions-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Save Session Modal -->
+  <div class="modal-backdrop" id="saveSessionModal" hidden role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title" id="saveModalTitle">Save Session</h3>
+        <button type="button" class="modal-close-btn" id="btnCloseSaveModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="saveSessionForm" class="modal-body">
+        <div class="save-preview-strip" id="savePreviewStrip">
+          <span class="save-preview-mode" id="savePreviewMode">Cricket · Bowling</span>
+          <span class="save-preview-score" id="savePreviewScore">Score: —</span>
+        </div>
+
+        <label class="field-label" for="playerNameInput">Player Name (optional)</label>
+        <input type="text" id="playerNameInput" class="ios-input" placeholder="e.g., Bilal — Nets Session" maxlength="80">
+
+        <label class="field-label" for="sessionNoteInput">Coaching Note (optional)</label>
+        <textarea id="sessionNoteInput" class="ios-textarea" rows="3" placeholder="e.g., Working on braced front leg and taller release"></textarea>
+
+        <div class="modal-actions">
+          <button type="button" class="action-btn" id="btnCancelSaveModal">Cancel</button>
+          <button type="submit" class="action-btn btn-primary">Save to Device</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Host -->
+  <div id="toastHost" class="toast-host" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
