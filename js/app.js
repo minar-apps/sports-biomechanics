@@ -45,7 +45,7 @@ const SPORT_UI_COPY = {
   },
 };
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 40;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 41;
 const TRAIL_MAX_POINTS = 28;
 const FRAME_STEP_SEC = 1 / 30;
 
@@ -144,6 +144,11 @@ const ui = {
   formStatusPill: $('formStatusPill'),
   phaseBadge: $('phaseBadge'),
   scoreSummaryLine: $('scoreSummaryLine'),
+  telemetryStrip: $('telemetryStrip'),
+  scoreSparkline: $('scoreSparkline'),
+  scoreSparklineLine: $('scoreSparklineLine'),
+  scoreSparklineArea: $('scoreSparklineArea'),
+  rhythmBars: $('rhythmBars'),
   iccElbowBanner: $('iccElbowBanner'),
   iccElbowTag: $('iccElbowTag'),
   iccElbowTitle: $('iccElbowTitle'),
@@ -461,19 +466,88 @@ function analyzeAndApply(landmarks, timestampSec = 0, { updatePanelNow = false }
   }
 }
 
-/* ---------------- Coaching Panel UI ---------------- */
+/* ---------------- Coaching Panel UI & Motion Telemetry ---------------- */
+
+function pulseRoll(el, nextText) {
+  if (!el) return;
+  const text = String(nextText ?? '');
+  if (el.textContent === text) return;
+  el.textContent = text;
+  el.classList.remove('is-rolling');
+  void el.offsetWidth;
+  el.classList.add('is-rolling');
+}
+
+function updateTelemetryStrip(analysis, accentHex) {
+  if (!ui.telemetryStrip || !ui.scoreSparklineLine || !ui.scoreSparklineArea || !ui.rhythmBars) return;
+
+  if (ui.scoreSparkline) {
+    ui.scoreSparkline.style.color = accentHex;
+  }
+
+  const recentScores = state.history
+    .slice(-28)
+    .map((h) => Math.max(0, Math.min(100, Number(h?.analysis?.overallScore ?? NaN))))
+    .filter((v) => Number.isFinite(v));
+
+  if (recentScores.length >= 2) {
+    const w = 140;
+    const h = 28;
+    const padY = 3;
+    const stepX = w / (recentScores.length - 1);
+    const pts = recentScores.map((s, i) => {
+      const x = (i * stepX).toFixed(1);
+      const y = (h - padY - (s / 100) * (h - padY * 2)).toFixed(1);
+      return `${x},${y}`;
+    });
+    ui.scoreSparklineLine.setAttribute('points', pts.join(' '));
+    ui.scoreSparklineArea.setAttribute('points', `0,${h} ${pts.join(' ')} ${w},${h}`);
+  } else {
+    ui.scoreSparklineLine.setAttribute('points', '0,22 35,20 70,22 105,19 140,21');
+    ui.scoreSparklineArea.setAttribute('points', '0,28 0,22 35,20 70,22 105,19 140,21 140,28');
+  }
+
+  const bars = ui.rhythmBars.querySelectorAll('.eq-bar');
+  const metrics = Array.isArray(analysis?.metrics) ? analysis.metrics : [];
+  const baseScore = Number.isFinite(analysis?.overallScore) ? analysis.overallScore : 24;
+  bars.forEach((bar, i) => {
+    let pct;
+    let color = accentHex;
+    if (!analysis) {
+      pct = 18 + ((i * 11) % 24);
+      bar.style.opacity = '0.35';
+    } else if (i < metrics.length) {
+      const m = metrics[i];
+      pct = m.status === 'good' ? 82 + (i % 2) * 14 : m.status === 'watch' ? 56 + (i % 3) * 8 : 34 + (i % 2) * 10;
+      color =
+        m.status === 'good'
+          ? accentHex
+          : m.status === 'watch'
+          ? '#F5B942'
+          : '#FF5C6C';
+      bar.style.opacity = '0.92';
+    } else {
+      const histIdx = recentScores.length - 1 - (i % Math.max(1, recentScores.length));
+      const val = recentScores[histIdx] ?? baseScore;
+      pct = Math.max(20, Math.min(96, val));
+      bar.style.opacity = '0.68';
+    }
+    bar.style.height = `${pct}%`;
+    bar.style.backgroundColor = color;
+  });
+}
 
 function renderCoachingPanel(analysis) {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const neutralAccent = isDark ? '#2FD184' : '#114B38';
+  const neutralAccent = isDark ? '#5CE1C6' : '#0F9D8A';
 
   if (!analysis) {
-    ui.scoreValue.textContent = '—';
+    pulseRoll(ui.scoreValue, '—');
     ui.scoreRingProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
     ui.scoreRingProgress.style.stroke = neutralAccent;
     ui.formStatusPill.className = 'form-status-pill status-neutral';
     ui.formStatusPill.textContent = state.sourceType === 'none' ? 'Ready' : 'No Player Seen';
-    ui.phaseBadge.textContent = state.sourceType === 'none' ? 'Waiting for clip' : 'Step into frame';
+    pulseRoll(ui.phaseBadge, state.sourceType === 'none' ? 'Waiting for clip' : 'Step into frame');
     ui.scoreSummaryLine.textContent =
       state.sourceType === 'none'
         ? 'Load a video, start your camera, or run a demo to see live coaching feedback.'
@@ -482,6 +556,7 @@ function renderCoachingPanel(analysis) {
     ui.metricCounts.innerHTML = '';
     ui.metricsList.innerHTML =
       '<div class="metrics-placeholder"><p>Joint angles, posture checks, and plain-English coaching drills will appear here as soon as a player is detected.</p></div>';
+    updateTelemetryStrip(null, neutralAccent);
     return;
   }
 
@@ -489,19 +564,20 @@ function renderCoachingPanel(analysis) {
   const status = analysis.overallStatus || (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix');
   const ringColor =
     status === 'good'
-      ? isDark ? '#2FD184' : '#1F9D68'
+      ? isDark ? '#5CE1C6' : '#0F9D8A'
       : status === 'watch'
-      ? isDark ? '#F0B443' : '#C98A1A'
-      : isDark ? '#F26368' : '#D93D43';
+      ? isDark ? '#F5B942' : '#C98A1A'
+      : isDark ? '#FF5C6C' : '#E54858';
 
-  ui.scoreValue.textContent = String(score);
+  pulseRoll(ui.scoreValue, String(score));
   ui.scoreRingProgress.style.stroke = ringColor;
   ui.scoreRingProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - score / 100));
 
   ui.formStatusPill.className = `form-status-pill status-${status}`;
   ui.formStatusPill.textContent =
     status === 'good' ? 'Good Form' : status === 'watch' ? 'Needs Tweak' : 'Fix Priority';
-  ui.phaseBadge.textContent = analysis.phase || 'Tracking';
+  pulseRoll(ui.phaseBadge, analysis.phase || 'Tracking');
+  updateTelemetryStrip(analysis, ringColor);
 
   const metrics = Array.isArray(analysis.metrics) ? [...analysis.metrics] : [];
   const counts = { fix: 0, watch: 0, good: 0 };
@@ -542,7 +618,7 @@ function renderCoachingPanel(analysis) {
       ui.iccElbowBanner.className = `icc-elbow-banner is-${arcStatus}`;
       ui.iccElbowTag.textContent = 'Shot Arc Telemetry';
       ui.iccElbowTitle.textContent = 'Release → Projected Rim Arc';
-      ui.iccElbowValue.textContent = `${Math.round(rel)}° → ${Math.round(arc)}°`;
+      pulseRoll(ui.iccElbowValue, `${Math.round(rel)}° → ${Math.round(arc)}°`);
       ui.iccElbowLimit.textContent =
         arc >= 44 && arc <= 53 ? 'Ideal entry: 44°–53°' : arc < 44 ? 'Flat arc (ideal 44°–53°)' : 'Steep arc (ideal 44°–53°)';
     } else {
@@ -559,7 +635,7 @@ function renderCoachingPanel(analysis) {
       ui.iccElbowBanner.className = `icc-elbow-banner is-${iccStatus}`;
       ui.iccElbowTag.textContent = 'ICC Elbow Rule';
       ui.iccElbowTitle.textContent = 'Arm Straightening (Flex → Release)';
-      ui.iccElbowValue.textContent = `${deltaDeg.toFixed(1)}°`;
+      pulseRoll(ui.iccElbowValue, `${deltaDeg.toFixed(1)}°`);
       ui.iccElbowLimit.textContent = deltaDeg <= 15 ? 'Within 15° ICC limit' : 'Exceeds 15° ICC limit';
     } else {
       ui.iccElbowBanner.hidden = true;
@@ -578,11 +654,11 @@ function renderCoachingPanel(analysis) {
   metrics.sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
 
   ui.metricsList.innerHTML = metrics
-    .map((m) => {
+    .map((m, idx) => {
       const autoOpen = m.status === 'fix' || m.status === 'watch';
       const isOpen = state.openMetricIds.has(m.id) || (autoOpen && !state.openMetricIds.has(`closed:${m.id}`));
       return `
-        <div class="metric-item status-${escapeHtml(m.status || 'na')}${isOpen ? ' is-open' : ''}" data-metric-id="${escapeHtml(m.id)}">
+        <div class="metric-item status-${escapeHtml(m.status || 'na')}${isOpen ? ' is-open' : ''}" style="--i:${idx}" data-metric-id="${escapeHtml(m.id)}">
           <button type="button" class="metric-header-btn" data-toggle-metric="${escapeHtml(m.id)}" aria-expanded="${isOpen}">
             <div class="metric-left">
               <span class="metric-dot"></span>
@@ -862,7 +938,7 @@ function applyTheme(theme) {
     localStorage.setItem('formlab_theme', next);
   } catch (_) {}
   if (ui.themeColorMeta) {
-    ui.themeColorMeta.setAttribute('content', next === 'dark' ? '#0B1310' : '#F6F3EB');
+    ui.themeColorMeta.setAttribute('content', next === 'dark' ? '#0C0E11' : '#F2F5F7');
   }
   if (state.lastAnalysis || state.sourceType === 'none') {
     renderCoachingPanel(state.lastAnalysis);
@@ -922,6 +998,11 @@ function switchSport(sportId, { closeDemo = true } = {}) {
   rebuildModeControl();
   syncSportCopy();
   syncConfigButtons();
+  if (ui.workspaceView) {
+    ui.workspaceView.classList.remove('is-entering');
+    void ui.workspaceView.offsetWidth;
+    ui.workspaceView.classList.add('is-entering');
+  }
   reanalyzeCurrentFrame();
 }
 
@@ -1321,13 +1402,13 @@ async function refreshSessionsUI() {
   }
 
   ui.sessionsGrid.innerHTML = sessions
-    .map((s) => {
+    .map((s, idx) => {
       const score = Math.round(s.score ?? 0);
       const status = s.overallStatus || (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix');
       const dateStr = s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '';
       const fixes = Array.isArray(s.summary?.topFixes) ? s.summary.topFixes : [];
       return `
-        <article class="session-card" data-session-id="${escapeHtml(s.id)}">
+        <article class="session-card" style="--i:${idx}" data-session-id="${escapeHtml(s.id)}">
           <div class="session-thumb-wrap">
             ${s.thumbnailDataUrl ? `<img class="session-thumb" src="${s.thumbnailDataUrl}" alt="${escapeHtml(s.title || 'Session snapshot')}">` : ''}
             <span class="session-score-badge status-${escapeHtml(status)}">${score}/100</span>
@@ -1843,7 +1924,7 @@ function registerServiceWorker() {
 }
 
 async function init() {
-  drawing.setColor('#E5484D');
+  drawing.setColor('#5CE1C6');
   syncSportCopy();
   syncConfigButtons();
   syncOverlayButtons();

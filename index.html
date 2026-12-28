@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" id="themeColorMeta" content="#F6F3EB">
+  <meta name="theme-color" id="themeColorMeta" content="#0C0E11">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FormLab">
   <meta name="description" content="Live and slow-motion cricket & basketball biomechanics analyzer with stick-skeleton tracking, joint angles, and plain-English coaching fixes.">
   <title>FormLab — Sports Biomechanics</title>
@@ -16,12 +16,13 @@
     (function () {
       try {
         var saved = localStorage.getItem('formlab_theme');
-        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var theme = saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light');
+        var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
         document.documentElement.setAttribute('data-theme', theme);
         var meta = document.getElementById('themeColorMeta');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B1310' : '#F6F3EB');
-      } catch (_) {}
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0C0E11' : '#F2F5F7');
+      } catch (_) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
     })();
   </script>
   <link rel="stylesheet" href="./css/styles.css">
@@ -35,19 +36,20 @@
           <div class="brand-logo" aria-hidden="true">
             <svg viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect width="38" height="38" rx="11" fill="url(#brandBg)"/>
-              <rect x="1.25" y="1.25" width="35.5" height="35.5" rx="9.75" stroke="url(#brandGold)" stroke-opacity="0.55" stroke-width="1.2"/>
-              <circle cx="19" cy="10" r="2.75" fill="#FAF6EC"/>
-              <path d="M19 14V22M19 16L12.5 19M19 16L26 12.2M19 22L13.8 29.2M19 22L24.6 28.6" stroke="#FAF6EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M23.2 16.2C25 16.2 26.3 17.5 26.3 19.3" stroke="url(#brandGold)" stroke-width="2" stroke-linecap="round"/>
-              <circle cx="26" cy="12.2" r="1.5" fill="#E8C675"/>
+              <rect x="1" y="1" width="36" height="36" rx="10" stroke="url(#brandMint)" stroke-opacity="0.45" stroke-width="1"/>
+              <circle cx="19" cy="19" r="14.5" stroke="#5CE1C6" stroke-opacity="0.24" stroke-width="1" stroke-dasharray="1.5 2.4"/>
+              <circle cx="19" cy="10.2" r="2.65" fill="#F7F9FB"/>
+              <path d="M19 14V22M19 16L12.6 19M19 16L25.8 12.2M19 22L13.9 29M19 22L24.5 28.4" stroke="#F7F9FB" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M23 16.2C24.8 16.2 26.1 17.5 26.1 19.2" stroke="url(#brandMint)" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="25.8" cy="12.2" r="1.75" fill="#5CE1C6"/>
               <defs>
                 <linearGradient id="brandBg" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#196149"/>
-                  <stop offset="1" stop-color="#0B3326"/>
+                  <stop stop-color="#1C222B"/>
+                  <stop offset="1" stop-color="#0C0F13"/>
                 </linearGradient>
-                <linearGradient id="brandGold" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#F0D289"/>
-                  <stop offset="1" stop-color="#B88A2E"/>
+                <linearGradient id="brandMint" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#7AF0D8"/>
+                  <stop offset="1" stop-color="#2BBFA3"/>
                 </linearGradient>
               </defs>
             </svg>
@@ -198,12 +200,14 @@
               <!-- Empty State Overlay (Analyze Video) -->
               <div class="stage-overlay" id="emptyStateOverlay">
                 <div class="empty-state-content">
-                  <div class="empty-icon" aria-hidden="true">
-                    <svg viewBox="0 0 48 48" fill="none">
-                      <circle cx="24" cy="11.5" r="3.8" stroke="#DFB861" stroke-width="2.3"/>
-                      <path d="M24 15.8V28.5M24 19.6L14.2 24.6M24 19.6L34.2 13.8M24 28.5L16.2 39.5M24 28.5L32.8 38.6" stroke="#FAF6EC" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-                      <path d="M29.4 19.4C31.8 20.5 33 22.8 32.5 25.5" stroke="#48C78E" stroke-width="2.2" stroke-linecap="round"/>
-                    </svg>
+                  <div class="orb-hero-wrap" aria-hidden="true">
+                    <div class="orb-well">
+                      <svg class="orb-ticks" viewBox="0 0 112 112" fill="none">
+                        <circle cx="56" cy="56" r="50" stroke="currentColor" stroke-width="2" stroke-dasharray="1.6 3.636" />
+                      </svg>
+                      <div class="ai-orb"></div>
+                    </div>
+                    <span class="orb-micro-label"><span class="orb-live-dot"></span>FORMLAB ENGINE</span>
                   </div>
                   <h2 class="empty-title" id="emptyTitle">Analyze Your Cricket Action</h2>
                   <p class="empty-desc" id="emptyDesc">Upload a slow-motion clip, point your live camera, or explore a built-in demo for stick-line tracking, joint angles, and instant coaching cues.</p>
@@ -242,11 +246,14 @@
               <!-- Live Camera Idle Overlay -->
               <div class="stage-overlay" id="liveIdleOverlay" hidden>
                 <div class="empty-state-content">
-                  <div class="empty-icon" aria-hidden="true">
-                    <svg viewBox="0 0 48 48" fill="none">
-                      <rect x="8" y="13.5" width="24" height="21" rx="4.5" stroke="#DFB861" stroke-width="2.3"/>
-                      <path d="M32 20L40.5 15.5V32.5L32 28V20Z" stroke="#FAF6EC" stroke-width="2.3" stroke-linejoin="round"/>
-                    </svg>
+                  <div class="orb-hero-wrap" aria-hidden="true">
+                    <div class="orb-well">
+                      <svg class="orb-ticks" viewBox="0 0 112 112" fill="none">
+                        <circle cx="56" cy="56" r="50" stroke="currentColor" stroke-width="2" stroke-dasharray="1.6 3.636" />
+                      </svg>
+                      <div class="ai-orb ai-orb-live"></div>
+                    </div>
+                    <span class="orb-micro-label"><span class="orb-live-dot"></span>LIVE TRACKING</span>
                   </div>
                   <h2 class="empty-title">Live Biomechanics Camera</h2>
                   <p class="empty-desc">See real-time stick-figure alignment, live joint angles, and coaching cues. Record clips with stick lines burned in.</p>
@@ -364,11 +371,11 @@
 
                 <div class="drawing-right">
                   <div class="color-swatches" id="colorSwatches" role="group" aria-label="Drawing color">
-                    <button type="button" class="swatch is-active" data-color="#E5484D" style="--swatch:#E5484D" aria-label="Crimson"></button>
-                    <button type="button" class="swatch" data-color="#DFB861" style="--swatch:#DFB861" aria-label="Gold"></button>
-                    <button type="button" class="swatch" data-color="#2FD184" style="--swatch:#2FD184" aria-label="Emerald"></button>
+                    <button type="button" class="swatch is-active" data-color="#5CE1C6" style="--swatch:#5CE1C6" aria-label="Mint"></button>
+                    <button type="button" class="swatch" data-color="#FF5C6C" style="--swatch:#FF5C6C" aria-label="Coral Red"></button>
+                    <button type="button" class="swatch" data-color="#F5B942" style="--swatch:#F5B942" aria-label="Amber"></button>
                     <button type="button" class="swatch" data-color="#38BDF8" style="--swatch:#38BDF8" aria-label="Sky"></button>
-                    <button type="button" class="swatch swatch-white" data-color="#FFFFFF" style="--swatch:#FFFFFF" aria-label="Ivory White"></button>
+                    <button type="button" class="swatch swatch-white" data-color="#FFFFFF" style="--swatch:#FFFFFF" aria-label="White"></button>
                   </div>
 
                   <div class="drawing-actions">
@@ -405,10 +412,10 @@
             <div class="panel-card score-card">
               <div class="score-top">
                 <div class="score-ring-wrap">
-                  <svg class="score-ring" viewBox="0 0 96 96" aria-hidden="true">
-                    <circle class="ring-outer-hairline" cx="48" cy="48" r="46" />
-                    <circle class="ring-track" cx="48" cy="48" r="40" />
-                    <circle class="ring-progress" id="scoreRingProgress" cx="48" cy="48" r="40" />
+                  <svg class="score-ring" viewBox="0 0 112 112" aria-hidden="true">
+                    <circle class="ring-ticks" cx="56" cy="56" r="50" />
+                    <circle class="ring-track" cx="56" cy="56" r="41" />
+                    <circle class="ring-progress" id="scoreRingProgress" cx="56" cy="56" r="41" />
                   </svg>
                   <div class="score-ring-center">
                     <span class="score-value" id="scoreValue">—</span>
@@ -425,6 +432,37 @@
                     <span class="phase-badge" id="phaseBadge">Waiting for clip</span>
                   </div>
                   <p class="score-summary-line" id="scoreSummaryLine">Load a video, start your camera, or run a demo to see live coaching feedback.</p>
+                </div>
+              </div>
+
+              <!-- Live Form Sparkline & Equalizer Rhythm Strip -->
+              <div class="telemetry-strip" id="telemetryStrip" aria-label="Live form trend and rhythm">
+                <div class="telemetry-cell telemetry-spark-cell">
+                  <span class="telemetry-micro-label">Form Trend</span>
+                  <svg class="score-sparkline" id="scoreSparkline" viewBox="0 0 140 28" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="sparkFillGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="currentColor" stop-opacity="0.34"/>
+                        <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                    <polygon id="scoreSparklineArea" points="0,28 140,28" fill="url(#sparkFillGrad)"></polygon>
+                    <polyline id="scoreSparklineLine" points="0,24 140,24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                  </svg>
+                </div>
+                <div class="telemetry-divider" aria-hidden="true"></div>
+                <div class="telemetry-cell telemetry-eq-cell">
+                  <span class="telemetry-micro-label">Live Rhythm</span>
+                  <div class="rhythm-bars" id="rhythmBars" aria-hidden="true">
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                  </div>
                 </div>
               </div>
 

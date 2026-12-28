@@ -3,7 +3,7 @@
 **Project Path:** `/Users/mustjabqasim/sports-biomechanics/`
 **GitHub Repo:** `https://github.com/minar-apps/sports-biomechanics`
 **Live App (GitHub Pages):** `https://minar-apps.github.io/sports-biomechanics/`
-**Last Updated:** 2026-12-28 (v2.0.0)
+**Last Updated:** 2026-12-28 (v2.1.0)
 
 ## Completed Steps
 - [x] Verified MediaPipe Pose Landmarker ESM/WASM/GCS model URLs and vendored `@mediapipe/tasks-vision@0.10.18` runtime locally (`vendor/mediapipe/`) with `unpkg.com` fallback
@@ -23,4 +23,8 @@
   - Basketball Jump Shot & Free Throw demos verified (court/hoop, Shot Arc Telemetry `52° → 48°` & `54° → 51°`, zero NaNs)
   - Basketball session save & delete verified in IndexedDB Saved Sessions
   - Fixed mobile 390px idle stage clipping, moved desktop toast to bottom-right to avoid tab overlap, and removed duplicate custom chevron from `.ios-select`
+- [x] Upgraded to **v2.1.0**:
+  - **Regent Tactile Dark-Mint UI & Motion System** (`css/styles.css`, `index.html`, `icons/*.svg`, `manifest.json`, `sw.js` `formlab-v2.1.0`): dark-first matte obsidian (`#0C0E11`) + luminous mint-cyan (`#5CE1C6`) palette with subtle top-rim highlights, recessed circular wells, full-pill glow CTAs, porcelain light theme toggle, and `prefers-reduced-motion` support
+  - **Motion Telemetry Features** (`index.html`, `css/styles.css`, `js/app.js`): morphing AI orb inside rotating radial-tick ring on idle/live overlays, segmented radial-tick score dial, live **Form Trend** SVG sparkline + 8-bar **Live Rhythm** equalizer, rolling digit updates on score/phase/telemetry, and staggered card entrances
+  - Verified v2.1.0 in local Chrome QA (`0` console/page errors, `Ready (GPU)`, dark & light modes, Cricket Bowling & Basketball Jump Shot live sparkline/equalizer, single clean `.ios-select` chevron, and `390×844` mobile layout with zero overflow/clipping)
 - [x] Public repo `minar-apps/sports-biomechanics` with neutral commit author and GitHub Pages (`main` / `/`, HTTPS enforced)

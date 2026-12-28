@@ -1,9 +1,9 @@
 # FormLab — Cricket & Basketball Biomechanics
 
-A fast, private, offline-capable web app (PWA) for live and slow-motion **cricket** and **basketball** biomechanics analysis — dressed in the Pavilion Luxury light & dark theme.
+A fast, private, offline-capable web app (PWA) for live and slow-motion **cricket** and **basketball** biomechanics analysis — built with a **dark tactile instrument UI** and live motion telemetry.
 
 ## Features
-- **Pavilion Luxury Light & Dark Theme:** Warm ivory & deep emerald light mode, obsidian pine & luminous emerald dark mode, gold accents, crisp SVG icons, and an instant theme toggle saved on device.
+- **Dark Tactile UI & Motion System:** Matte obsidian charcoal surfaces (`#0C0E11`) with subtle top-rim lighting, recessed circular wells, luminous mint-cyan (`#5CE1C6`) glow pills, a morphing AI orb inside a rotating radial-tick ring, segmented radial-tick score dial, live **Form Trend** sparkline & 8-bar **Live Rhythm** equalizer, rolling digit transitions, and staggered spring animations (plus a clean porcelain light-mode toggle and reduced-motion support).
 - **Multi-Sport Switcher (Cricket & Basketball):**
   - **Cricket (Bowling & Batting):** Front-knee brace angle, bowling-arm elbow extension (with ICC 15° flex-to-release check), torso lean, head stability, front-arm pull, stride ratio, eye level, top-hand elbow, and back-leg support. Built-in **Bowling** and **Batting** demos.
   - **Basketball (Shooting & Layup/Finish):** Release angle, **Projected Shot Arc** telemetry (entry angle at the rim), shooting elbow pocket & front-view tuck alignment, knee bend load, follow-through gooseneck hold, balance & posture, and jump lift. Built-in **Jump Shot** and **Free Throw** demos.
