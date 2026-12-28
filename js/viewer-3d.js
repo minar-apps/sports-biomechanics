@@ -519,7 +519,7 @@ export class Biomechanics3DViewer {
 
   _drawAxisGizmo(ctx, width, height, dpr) {
     const cx = 42 * dpr;
-    const cy = height - 42 * dpr;
+    const cy = height - 86 * dpr;
     const r = 20 * dpr;
     const axes = [
       { label: 'X', vec: { x: 1, y: 0, z: 0 }, color: '#FF5C6C' },
@@ -852,7 +852,7 @@ export class Biomechanics3DViewer {
     ctx.font = `600 ${11 * dpr}px system-ui, -apple-system, sans-serif`;
     ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
     ctx.textAlign = 'right';
-    ctx.fillText(hudText, width - 16 * dpr, height - 16 * dpr);
+    ctx.fillText(hudText, width - 16 * dpr, height - 68 * dpr);
     ctx.restore();
   }
 }

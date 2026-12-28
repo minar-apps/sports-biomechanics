@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'formlab-v3.3.0';
+const CACHE_VERSION = 'formlab-v4.0.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   './js/pose-engine.js',
   './js/renderer.js',
   './js/viewer-3d.js',
+  './js/studio3d.js',
   './js/video-tools.js',
   './js/demo-generator.js',
   './icons/icon-192.svg',

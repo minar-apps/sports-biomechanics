@@ -3182,7 +3182,7 @@ button:disabled {
 
   .nav-tabs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
     border-radius: 14px;
     padding: 3px;
@@ -4035,5 +4035,406 @@ body {
   .balance-orb-well .orb-ticks,
   .studio-setup-drawer {
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   FormLab v4.0 — Real-Athlete Phase Photos, Data Comparison Table &
+   Dedicated Frozen Real-Athlete 3D Studio
+   ========================================================================== */
+
+.phase-photo-stage {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0A0E12;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  aspect-ratio: 4 / 3;
+}
+
+.phase-photo-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.phase-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+  transition: transform 0.45s var(--ease-liq);
+}
+
+.phase-visual-card:hover .phase-photo-img {
+  transform: scale(1.03);
+}
+
+.phase-photo-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 12, 16, 0.14) 0%, rgba(8, 12, 16, 0.02) 50%, rgba(8, 12, 16, 0.78) 100%);
+  pointer-events: none;
+}
+
+.phase-photo-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(8, 12, 16, 0.80);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(92, 225, 198, 0.40);
+  color: #7AF0D8;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.phase-photo-angle {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(8, 12, 16, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(245, 185, 66, 0.40);
+  color: #FCD27A;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+/* Good vs Fault Checkpoints (zero stick figures) */
+.checkpoints-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.checkpoint-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 16px 18px;
+  box-shadow: var(--sh-out), var(--rim-highlight);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checkpoint-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  line-height: 1.44;
+  color: var(--text);
+}
+
+.checkpoint-row p {
+  margin: 0;
+}
+
+.checkpoint-row.is-good {
+  background: var(--good-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.checkpoint-row.is-fault {
+  background: var(--fix-soft);
+  border: 1px solid rgba(255, 92, 108, 0.28);
+}
+
+.cp-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding-top: 1px;
+}
+
+.checkpoint-row.is-good .cp-badge {
+  color: var(--good-text);
+}
+
+.checkpoint-row.is-fault .cp-badge {
+  color: var(--fix-text);
+}
+
+/* Quantitative Athlete Comparison Table */
+.comparison-table-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: var(--sh-out), var(--rim-highlight);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comparison-table-header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.comparison-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 580px;
+  font-size: 12.5px;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.comparison-table th {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: var(--surface-subtle);
+}
+
+.comparison-table tr:last-child td {
+  border-bottom: none;
+}
+
+.comparison-table td.is-athlete-name {
+  font-weight: 750;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* Dedicated Frozen Real-Athlete 3D Studio View */
+.studio3d-view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.turntable-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.turntable-header-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.turntable-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(290px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.turntable-stage-card {
+  background: #080C10;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--sh-out);
+}
+
+.turntable-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 70vh;
+  background: radial-gradient(circle at 50% 44%, #141C24, #06090C 78%);
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+  overflow: hidden;
+}
+
+.turntable-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.turntable-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+.turntable-overlay-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.turntable-orbit-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.turntable-hud-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.tt-compass-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(8, 12, 16, 0.80);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(92, 225, 198, 0.42);
+  color: #7AF0D8;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.tt-drag-hint {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 12, 16, 0.68);
+  backdrop-filter: blur(8px);
+  color: #CBD5E1;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.turntable-hud-bottom {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tt-angle-pills,
+.tt-util-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(8, 12, 16, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.turntable-info-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.turntable-focus-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.turntable-focus-cue {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.tt-scrubber-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  box-shadow: var(--sh-in-sm);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tt-scrubber-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.tt-scrubber-label strong {
+  color: var(--accent);
+}
+
+.tt-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 1020px) {
+  .turntable-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .turntable-header-controls {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .checkpoints-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tt-drag-hint {
+    display: none;
+  }
+
+  .turntable-viewport {
+    aspect-ratio: 4 / 3;
+    max-height: none;
   }
 }

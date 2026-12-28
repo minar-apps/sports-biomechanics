@@ -568,6 +568,33 @@ const DEMO_CONFIGS = {
   },
 };
 
+const PHASE_PHOTO_SETS = {
+  cricket: [
+    './assets/guides/cricket-p1-gather.jpg',
+    './assets/guides/cricket-p2-backfoot.jpg',
+    './assets/guides/cricket-p3-release.jpg',
+    './assets/guides/cricket-p4-followthrough.jpg',
+  ],
+  basketball: [
+    './assets/guides/basketball-p1-stance.jpg',
+    './assets/guides/basketball-p2-setpoint.jpg',
+    './assets/guides/basketball-p3-release.jpg',
+    './assets/guides/basketball-p4-followthrough.jpg',
+  ],
+  volleyball: [
+    './assets/guides/volleyball-p1-stance.jpg',
+    './assets/guides/volleyball-p2-bow.jpg',
+    './assets/guides/volleyball-p3-spike.jpg',
+    './assets/guides/volleyball-p4-landing.jpg',
+  ],
+  soccer: [
+    './assets/guides/soccer-p1-plant.jpg',
+    './assets/guides/soccer-p2-coil.jpg',
+    './assets/guides/soccer-p3-contact.jpg',
+    './assets/guides/soccer-p4-followthrough.jpg',
+  ],
+};
+
 export class DemoPlayer {
   constructor() {
     this.demoId = 'bowling-demo';
@@ -578,7 +605,20 @@ export class DemoPlayer {
     this._cachedTime = -1;
     this._cachedLandmarks = null;
     this._cachedState = null;
+    this._photoCache = {};
+    this._preloadPhasePhotos();
     this.load('bowling-demo');
+  }
+
+  _preloadPhasePhotos() {
+    if (typeof Image === 'undefined') return;
+    for (const [sport, urls] of Object.entries(PHASE_PHOTO_SETS)) {
+      this._photoCache[sport] = urls.map((src) => {
+        const img = new Image();
+        img.src = src;
+        return img;
+      });
+    }
   }
 
   load(demoId) {
@@ -688,7 +728,54 @@ export class DemoPlayer {
 
     ctx.save();
 
-    if (isBasketball) {
+    // Draw real-athlete phase photo softly behind the biomechanics lines
+    const sportKey = isBasketball ? 'basketball' : isVolleyball ? 'volleyball' : isSoccer ? 'soccer' : 'cricket';
+    const photos = this._photoCache[sportKey] || [];
+    const dur = Math.max(0.01, this.duration || 1);
+    const prog = clamp(this.currentTime / dur, 0, 0.999);
+    const phaseIdx = Math.min(photos.length - 1, Math.floor(prog * photos.length));
+    const phaseImg = photos[phaseIdx];
+    const hasPhoto = phaseImg && phaseImg.complete && phaseImg.naturalWidth > 0;
+
+    if (hasPhoto) {
+      // Contain-fit real athlete photograph so full head-to-shoes stay visible with zero cropping
+      const iw = phaseImg.naturalWidth;
+      const ih = phaseImg.naturalHeight;
+      const scale = Math.min(width / iw, height / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.45, height * 0.1, width * 0.5, height * 0.5, width * 0.72);
+      bgGrad.addColorStop(0, '#141B22');
+      bgGrad.addColorStop(1, '#070A0E');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 0.88;
+      ctx.drawImage(phaseImg, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      ctx.globalAlpha = 1;
+      const vig = ctx.createRadialGradient(width * 0.5, height * 0.48, height * 0.22, width * 0.5, height * 0.5, width * 0.65);
+      vig.addColorStop(0, 'rgba(8, 12, 16, 0.04)');
+      vig.addColorStop(1, 'rgba(8, 12, 16, 0.62)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle non-intrusive demo label
+      ctx.save();
+      const label = 'Real-Athlete Demo · Upload your own clip for live video tracking';
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const bx = 14;
+      const by = height - 36;
+      ctx.fillStyle = 'rgba(8, 12, 16, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw + 20, 24, 999);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(92, 225, 198, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#D5E0E6';
+      ctx.fillText(label, bx + 10, by + 16);
+      ctx.restore();
+    } else if (isBasketball) {
       this._drawBasketballBackdrop(ctx, width, height);
     } else if (isVolleyball) {
       this._drawVolleyballBackdrop(ctx, width, height);
@@ -698,6 +785,8 @@ export class DemoPlayer {
       this._drawBackdrop(ctx, width, height, isBowling);
     }
 
+    // Only draw cartoon stick figure & prop silhouettes if no real-athlete photo loaded
+    if (!hasPhoto) {
     // Ground shadow under athlete
     const lAnkle = lms[LANDMARKS.LEFT_ANKLE];
     const rAnkle = lms[LANDMARKS.RIGHT_ANKLE];
@@ -740,6 +829,7 @@ export class DemoPlayer {
       } else {
         this._drawBattingProps(ctx, lms, width, height);
       }
+    }
     }
 
     ctx.restore();

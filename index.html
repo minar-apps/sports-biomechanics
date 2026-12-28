@@ -70,17 +70,13 @@
           </div>
         </div>
 
-        <!-- Center Floating Pill Navigation -->
+        <!-- Center Floating Pill Navigation (4 Clean Tabs) -->
         <nav class="primary-nav" aria-label="Primary sections">
           <div class="nav-tabs" id="navTabs" role="tablist">
             <span class="nav-thumb" id="navThumb" aria-hidden="true"></span>
             <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-tab="analyze" id="tabAnalyze">
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.8" stroke="currentColor" stroke-width="1.55"/><path d="M8.6 7.5L13.1 10L8.6 12.5V7.5Z" fill="currentColor"/></svg>
               <span>Analyze</span>
-            </button>
-            <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="live" id="tabLive">
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.8" fill="currentColor"/><path d="M5.6 6.2A6.3 6.3 0 0 0 5.6 13.8M14.4 6.2A6.3 6.3 0 0 1 14.4 13.8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
-              <span>Live</span>
             </button>
             <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="studio3d" id="tabStudio3d">
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.8L16.2 6.4V13.6L10 17.2L3.8 13.6V6.4L10 2.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 10L16.2 6.4M10 10L3.8 6.4M10 10V17.2" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
@@ -248,19 +244,12 @@
               <input type="file" id="videoFileInput" class="hidden-media" accept="video/*">
 
               <canvas id="stageCanvas" class="stage-canvas" width="960" height="540"></canvas>
-              <canvas id="stage3DCanvas" class="stage-canvas stage-3d-canvas" width="960" height="540" hidden></canvas>
 
               <!-- Floating Top Bar Inside Stage (when active) -->
               <div class="stage-top-bar" id="stageTopBar" hidden>
                 <div class="stage-source-pill">
                   <span class="source-badge-dot" id="sourceBadgeDot"></span>
                   <span id="sourceTitleText">Ready</span>
-                </div>
-
-                <!-- 2D Video / 3D Orbit View Toggle -->
-                <div class="stage-view-toggle" id="viewModeControl" role="group" aria-label="2D or 3D view">
-                  <button type="button" class="stage-view-btn is-active" data-view-mode="2d">2D Video</button>
-                  <button type="button" class="stage-view-btn" data-view-mode="3d">3D Orbit</button>
                 </div>
 
                 <div class="stage-top-actions">
@@ -272,16 +261,6 @@
                   <button type="button" class="stage-mini-btn" id="btnReplaceVideo" hidden>Change Video</button>
                   <button type="button" class="stage-mini-btn" id="btnExitSource" hidden>Close</button>
                 </div>
-              </div>
-
-              <!-- Floating 3D Orbit Camera Presets Bar (visible when 3D Orbit is active) -->
-              <div class="orbit-controls-bar" id="orbitControlsBar" hidden role="group" aria-label="3D camera angles">
-                <button type="button" class="orbit-pill is-active" data-orbit-preset="iso">3/4 Pro</button>
-                <button type="button" class="orbit-pill" data-orbit-preset="side">Side</button>
-                <button type="button" class="orbit-pill" data-orbit-preset="front">Front</button>
-                <button type="button" class="orbit-pill" data-orbit-preset="back">Back</button>
-                <button type="button" class="orbit-pill" data-orbit-preset="top">Top</button>
-                <button type="button" class="orbit-pill" id="btnOrbitSpin" data-orbit-spin="toggle">Auto-Spin</button>
               </div>
 
               <!-- Empty State Overlay (Analyze Video) -->
@@ -341,45 +320,6 @@
                     </button>
                   </div>
                   <p class="empty-hint">100% private on your device — videos never leave your browser.</p>
-                </div>
-              </div>
-
-              <!-- Live Camera Idle Overlay -->
-              <div class="stage-overlay" id="liveIdleOverlay" hidden>
-                <div class="empty-state-content">
-                  <div class="orb-hero-wrap" aria-hidden="true">
-                    <div class="orb-well balance-orb-well balance-orb-live">
-                      <svg class="orb-ticks" viewBox="0 0 128 128" fill="none">
-                        <circle cx="64" cy="64" r="58" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 4.2" />
-                        <line x1="12" y1="64" x2="22" y2="64" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.65" />
-                        <line x1="106" y1="64" x2="116" y2="64" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.65" />
-                      </svg>
-                      <div class="liquid-sphere">
-                        <div class="liquid-horizon" data-balance-horizon>
-                          <svg class="liquid-wave liquid-wave-back" viewBox="0 0 240 120" preserveAspectRatio="none">
-                            <path d="M0,48 C40,28 80,68 120,48 C160,28 200,68 240,48 L240,120 L0,120 Z" />
-                          </svg>
-                          <svg class="liquid-wave liquid-wave-front" viewBox="0 0 240 120" preserveAspectRatio="none">
-                            <path d="M0,52 C40,72 80,32 120,52 C160,72 200,32 240,52 L240,120 L0,120 Z" />
-                          </svg>
-                        </div>
-                        <div class="balance-reticle"></div>
-                        <div class="balance-bubble" data-balance-bubble></div>
-                        <div class="liquid-glass-sheen"></div>
-                      </div>
-                    </div>
-                    <span class="orb-micro-label"><span class="orb-live-dot"></span>LIVE BALANCE TRACKING</span>
-                  </div>
-                  <h2 class="empty-title">Live Biomechanics Camera</h2>
-                  <p class="empty-desc">See real-time stick-figure alignment, live joint angles, and coaching cues. Record clips with stick lines burned in.</p>
-                  <div class="live-start-actions">
-                    <button type="button" class="hero-btn hero-btn-primary" id="btnStartCamera">
-                      <span>Start Camera</span>
-                    </button>
-                    <button type="button" class="hero-btn hero-btn-dark" id="btnStartCameraFront">
-                      <span>Use Front Camera</span>
-                    </button>
-                  </div>
                 </div>
               </div>
 
@@ -674,13 +614,16 @@
         <div id="sessionsGrid" class="sessions-grid"></div>
       </section>
 
+      <!-- Dedicated Frozen Real-Athlete 3D Studio View -->
+      <section id="studio3dView" class="studio3d-view" hidden></section>
+
       <!-- Pro Form Guides & Kinetic Chain Blueprints View -->
       <section id="guidesView" class="guides-view" hidden>
         <div class="guides-header">
           <div>
-            <span class="telemetry-micro-label">KINETIC CHAIN &amp; PRO ARCHETYPES</span>
-            <h2 class="sessions-title">Form Guides &amp; Biomechanics Blueprints</h2>
-            <p class="sessions-subtitle">Study numbered 1-2-3 sequencing, ideal joint angles, and how elite athletes achieve repeatability — then inspect the action in 360° 3D or live demo.</p>
+            <span class="telemetry-micro-label">REAL-ATHLETE FORM BREAKDOWNS</span>
+            <h2 class="sessions-title">Form Guides &amp; Athlete Comparisons</h2>
+            <p class="sessions-subtitle">Step-by-step real-athlete phase photos, measurable comparisons, and coaching checkpoints — then practice directly in Analyze.</p>
           </div>
           <div class="guides-sport-pills" id="guidesSportPills" role="group" aria-label="Guide sport filter">
             <button type="button" class="sport-pill is-active" data-guide-sport="cricket">Cricket</button>

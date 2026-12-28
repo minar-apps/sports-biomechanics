@@ -1,53 +1,29 @@
 /**
- * FormLab v3.3 — Real-Athlete Visual Biomechanics Blueprint Guides,
- * 4-Phase Step-by-Step Sequences & DO/DON'T Fault Diagrams
- * Zero external dependencies.
+ * FormLab v4.0 — Real-Athlete Visual Biomechanics Guides
+ * - Zero stick people: real athlete photography across every 4-phase breakdown.
+ * - Single-athlete archetypes paired with real quantitative comparison tables.
+ * - No 3D Guide buttons (dedicated frozen 360° 3D Studio lives in its own tab).
  */
 
-function buildPhaseSvg({ label = '', figureSvg = '', badge = '', floorY = 148 }) {
-  return `<svg viewBox="0 0 240 170" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">
-    <defs>
-      <radialGradient id="pgGlow" cx="50%" cy="48%" r="58%">
-        <stop offset="0%" stop-color="#5CE1C6" stop-opacity="0.14"/>
-        <stop offset="100%" stop-color="#0A0E12" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <rect width="240" height="170" fill="#0A0E12"/>
-    <rect width="240" height="170" fill="url(#pgGlow)"/>
-    <line x1="16" y1="${floorY}" x2="224" y2="${floorY}" stroke="rgba(255,255,255,0.14)" stroke-width="1.2"/>
-    <line x1="120" y1="18" x2="120" y2="${floorY}" stroke="rgba(255,255,255,0.06)" stroke-width="1" stroke-dasharray="3 4"/>
-    ${figureSvg}
-    ${
-      badge
-        ? `<rect x="10" y="10" rx="6" width="${Math.max(58, badge.length * 6.4 + 14)}" height="18" fill="rgba(12,18,22,0.86)" stroke="rgba(92,225,198,0.34)" stroke-width="0.9"/>
-           <text x="17" y="22.5" fill="#7AF0D8" font-size="9" font-weight="700" font-family="system-ui,-apple-system,sans-serif">${badge}</text>`
-        : ''
-    }
-  </svg>`;
-}
-
-function buildFaultSvg({ isGood = true, figureSvg = '', note = '' }) {
-  const stroke = isGood ? '#5CE1C6' : '#FF5C6C';
-  return `<svg viewBox="0 0 180 132" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${note}">
-    <rect width="180" height="132" fill="#0A0E12"/>
-    <circle cx="90" cy="64" r="54" fill="${stroke}" fill-opacity="0.06"/>
-    <line x1="14" y1="114" x2="166" y2="114" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-    ${figureSvg}
-    ${
-      note
-        ? `<text x="90" y="126" text-anchor="middle" fill="${isGood ? '#7AF0D8' : '#FF9BA5'}" font-size="8.8" font-weight="700" font-family="system-ui,-apple-system,sans-serif">${note}</text>`
-        : ''
-    }
-  </svg>`;
+function buildRealPhasePhoto({ src, alt, badge, angleTag }) {
+  return `
+    <div class="phase-photo-wrap">
+      <img class="phase-photo-img" src="${src}" alt="${alt}" loading="lazy" />
+      <div class="phase-photo-vignette" aria-hidden="true"></div>
+      <span class="phase-photo-badge">${badge}</span>
+      ${angleTag ? `<span class="phase-photo-angle">${angleTag}</span>` : ''}
+    </div>
+  `;
 }
 
 function buildPhotoBlueprint({ src, alt, footer, callouts }) {
-  const pinMarkup = callouts.map((c) => {
-    const color = c.color || '#5CE1C6';
-    const alignRight = c.align === 'right';
-    const textX = alignRight ? c.badgeX - 20 : c.badgeX + 20;
-    const anchor = alignRight ? 'end' : 'start';
-    return `
+  const pinMarkup = callouts
+    .map((c) => {
+      const color = c.color || '#5CE1C6';
+      const alignRight = c.align === 'right';
+      const textX = alignRight ? c.badgeX - 20 : c.badgeX + 20;
+      const anchor = alignRight ? 'end' : 'start';
+      return `
       <g>
         <line x1="${c.pinX}" y1="${c.pinY}" x2="${c.badgeX}" y2="${c.badgeY}" stroke="${color}" stroke-width="2" stroke-dasharray="4 3" />
         <circle cx="${c.pinX}" cy="${c.pinY}" r="5.5" fill="${color}" stroke="#090D12" stroke-width="2" />
@@ -58,7 +34,8 @@ function buildPhotoBlueprint({ src, alt, footer, callouts }) {
         <text x="${textX}" y="${c.badgeY + 13}" text-anchor="${anchor}" fill="${color}" font-size="10.8" font-weight="700" font-family="system-ui, -apple-system, sans-serif">${c.target}</text>
       </g>
     `;
-  }).join('');
+    })
+    .join('');
 
   return `
     <div class="guide-photo-blueprint">
@@ -86,7 +63,7 @@ export const SPORT_GUIDES = {
     kicker: 'KINETIC CHAIN BLUEPRINT',
     headline: 'HIPS FIRST · TRUNK FOLLOWS · SPEED FLOWS',
     subhead:
-      'High-speed bowling and balanced batting both start from the ground up. Anchor your base, separate hips from shoulders, then let the upper body whip through a stable head.',
+      'High-speed bowling starts from the ground up. Anchor your back foot, separate hips from shoulders, lock your front knee, and let the bowling arm whip through past your ear.',
     diagramSvg: buildPhotoBlueprint({
       src: './assets/guides/cricket-form.jpg',
       alt: 'Real cricket fast bowler in side-on delivery stride with kinetic-chain callouts',
@@ -97,55 +74,20 @@ export const SPORT_GUIDES = {
         { num: '3', pinX: 334, pinY: 74, badgeX: 438, badgeY: 72, align: 'left', color: '#5CE1C6', title: 'HIGH RELEASE ARC', target: '≤15° ICC flex delta' },
       ],
     }),
-    steps: [
-      {
-        num: '1',
-        title: 'Hips Rotate First',
-        target: '1.4x–2.0x torso stride',
-        why: 'At back-foot contact, let your pelvis begin turning toward the target while your shoulders stay coiled back (hip-shoulder separation).',
-        mistake: 'Rotating chest and hips together ("mixed action") drains pace and increases lower-back stress.',
-        drill: 'Walk-Through Separation Drills: pause at gather with hips slightly open and back shoulder still pointing down the pitch.',
-      },
-      {
-        num: '2',
-        title: 'Trunk Follows & Head Stays Quiet',
-        target: '158°–180° braced front knee',
-        why: 'A braced front knee turns horizontal run-up momentum into forward whip speed like slamming on the brakes of a catapult.',
-        mistake: 'Collapsing the front knee or falling away to the leg side leaks ball speed and ruins line accuracy.',
-        drill: 'Stiff-Leg Medicine Ball Slams off a 3-step run-up focusing on landing on a locked front heel.',
-      },
-      {
-        num: '3',
-        title: 'Speed Flows Through Release',
-        target: '≤ 15° elbow flex delta (ICC)',
-        why: 'The bowling arm accelerates last from stored shoulder torque, releasing tall past your ear with a clean seam and sweeping through across the front hip.',
-        mistake: 'Forcing the elbow bent then snapping straight wastes whip speed and risks an illegal extension.',
-        drill: 'Mirror High-Release Walk-Ins: 15 slow reps brushing your ear with your bicep at peak release.',
-      },
-    ],
     phases: [
       {
         num: '1',
         phaseName: 'Gather',
         title: 'Side-On Gather & Coil',
         target: 'Eyes locked',
-        cue: 'Coil smoothly side-on with your front arm high and bowling hand tucked close under your chin.',
-        mistake: 'Dropping your front arm early opens the chest too soon and kills pace.',
+        cue: 'Coil smoothly side-on with your front arm high pointing toward target and bowling hand tucked close under your chin.',
+        mistake: 'Dropping your front arm early opens the chest too soon and drains pace.',
         drill: '10 slow walk-in gathers pausing with front elbow pointing down the pitch.',
-        svg: buildPhaseSvg({
-          label: 'Cricket phase 1: Side-on gather and coil',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/cricket-p1-gather.jpg',
+          alt: 'Real cricket fast bowler in side-on gather position',
           badge: '1 · GATHER',
-          figureSvg: `
-            <circle cx="116" cy="40" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M114 49L112 88" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M113 56L138 42L148 30" stroke="#5CE1C6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M113 56L98 66L106 54" stroke="#F5B942" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="106" cy="54" r="3.6" fill="#FF5C6C"/>
-            <path d="M112 88L98 118L94 146" stroke="#F7F9FB" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M112 88L130 108L118 128" stroke="#5CE1C6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M148 30L164 26" stroke="#5CE1C6" stroke-width="1.4" stroke-dasharray="3 3" marker-end=""/>
-            <text x="166" y="30" fill="#5CE1C6" font-size="8.5" font-weight="700">Front arm high</text>
-          `,
+          angleTag: 'Side-On Coil',
         }),
       },
       {
@@ -155,22 +97,12 @@ export const SPORT_GUIDES = {
         target: 'Coil & separate',
         cue: 'Land your back foot parallel to the crease while hips begin turning forward and shoulders stay coiled back.',
         mistake: 'Rotating hips and shoulders together ("mixed action") drains power and stresses the lower back.',
-        drill: 'Pause-at-BFF walk-throughs keeping your back shoulder pointing at the target.',
-        svg: buildPhaseSvg({
-          label: 'Cricket phase 2: Back-foot contact and hip separation',
+        drill: 'Pause-at-BFF walk-throughs keeping your back shoulder pointing down the pitch.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/cricket-p2-backfoot.jpg',
+          alt: 'Real cricket fast bowler at back-foot contact',
           badge: '2 · BACK-FOOT',
-          figureSvg: `
-            <circle cx="110" cy="48" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M108 57L100 94" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M107 63L136 52L152 38" stroke="#5CE1C6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M107 63L78 72L64 88" stroke="#F5B942" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="64" cy="88" r="3.6" fill="#FF5C6C"/>
-            <path d="M100 94L92 122L90 146" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M100 94L130 110L148 130" stroke="#F7F9FB" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M88 94A16 16 0 0 0 116 94" stroke="#F5B942" stroke-width="1.8" stroke-dasharray="3 2"/>
-            <text x="148" y="96" fill="#F5B942" font-size="8.5" font-weight="700">Hip-shoulder</text>
-            <text x="148" y="106" fill="#F5B942" font-size="8.5" font-weight="700">coil</text>
-          `,
+          angleTag: 'Hip-Shoulder Sep.',
         }),
       },
       {
@@ -179,24 +111,13 @@ export const SPORT_GUIDES = {
         title: 'Braced Front Knee & High Release',
         target: '158°–180° brace',
         cue: 'Lock your front leg to whip the trunk forward, pull your front arm into your ribs, and release tall past your ear.',
-        mistake: 'Collapsing the front knee or straightening a bent elbow (≥15° ICC limit).',
+        mistake: 'Collapsing the front knee or straightening a bent elbow past the 15° ICC limit.',
         drill: '3-step stiff-leg release drills brushing bicep lightly against the ear.',
-        svg: buildPhaseSvg({
-          label: 'Cricket phase 3: Braced front leg and high release',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/cricket-p3-release.jpg',
+          alt: 'Real cricket fast bowler at peak braced delivery release',
           badge: '3 · RELEASE',
-          figureSvg: `
-            <path d="M188 148V122M194 148V122M200 148V122" stroke="#F5B942" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
-            <circle cx="122" cy="52" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M120 60L106 94" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M119 64L126 30L132 16" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="136" cy="14" r="4" fill="#FF5C6C"/>
-            <path d="M119 64L104 82L116 90" stroke="#F5B942" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M106 94L134 120L142 146" stroke="#5CE1C6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M106 94L78 118L60 140" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M136 14Q176 26 212 58" stroke="#F5B942" stroke-width="1.6" stroke-dasharray="4 3"/>
-            <text x="148" y="138" fill="#5CE1C6" font-size="8.5" font-weight="700">172°</text>
-            <text x="52" y="48" fill="#7AF0D8" font-size="8.4" font-weight="700">≤15° flex</text>
-          `,
+          angleTag: '170° Brace',
         }),
       },
       {
@@ -206,105 +127,73 @@ export const SPORT_GUIDES = {
         target: 'Finish straight',
         cue: 'Let your bowling arm sweep naturally across your front hip and stride straight toward the batter.',
         mistake: 'Cutting off the follow-through short strains the shoulder and drops consistency.',
-        drill: 'Run-through finishes: bowl and smoothly carry momentum 3 steps past the pop crease.',
-        svg: buildPhaseSvg({
-          label: 'Cricket phase 4: Follow-through across front hip',
+        drill: 'Run-through finishes: carry momentum cleanly 3 steps past the pop crease.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/cricket-p4-followthrough.jpg',
+          alt: 'Real cricket fast bowler in balanced follow-through',
           badge: '4 · FOLLOW-THROUGH',
-          figureSvg: `
-            <circle cx="132" cy="58" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M128 66L106 96" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M124 72L138 96L120 112" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M124 72L102 80L88 68" stroke="#F7F9FB" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M106 96L134 120L148 146" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M106 96L82 112L68 128" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M144 48C162 72 152 104 122 112" stroke="#F5B942" stroke-width="1.6" stroke-dasharray="4 3"/>
-            <text x="150" y="96" fill="#F5B942" font-size="8.5" font-weight="700">Across hip</text>
-          `,
+          angleTag: 'Across Front Hip',
         }),
       },
     ],
-    faultComparisons: [
+    checkpoints: [
       {
         title: 'Front Knee Block at Release',
-        fixCue: 'Slam your front heel down firmly so energy whips up into the ball instead of sinking into a bent knee.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: '170° Braced Block',
-          figureSvg: `
-            <circle cx="96" cy="28" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M94 35L82 66" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M94 38L102 14" stroke="#5CE1C6" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M82 66L108 90L116 112" stroke="#5CE1C6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M82 66L58 88L46 112" stroke="#F7F9FB" stroke-width="2.2" stroke-linecap="round"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Collapsed Knee (<145°)',
-          figureSvg: `
-            <circle cx="96" cy="40" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M94 47L82 74" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M94 50L106 26" stroke="#F5B942" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M82 74L118 86L106 112" stroke="#FF5C6C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M82 74L58 92L46 112" stroke="#F7F9FB" stroke-width="2.2" stroke-linecap="round"/>
-          `,
-        }),
+        goodText: '158°–180° braced front knee slams down on the heel to whip momentum up into release.',
+        faultText: 'Collapsed knee (<145°) sinks hips down and leaks ball speed & bounce.',
+        fixCue: 'Cue: "Land tall on a stiff front heel, never sit down into the crease."',
       },
       {
-        title: 'Spine Alignment at Delivery',
-        fixCue: 'Stay tall over your front hip with your eyes level — avoid leaning away to the leg side.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: 'Tall Upright Spine',
-          figureSvg: `
-            <line x1="90" y1="16" x2="90" y2="112" stroke="rgba(92,225,198,0.28)" stroke-dasharray="3 3"/>
-            <circle cx="90" cy="30" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M90 37V72M74 46H106M90 72L78 112M90 72L102 112" stroke="#5CE1C6" stroke-width="2.6" stroke-linecap="round"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Falling Away (>20°)',
-          figureSvg: `
-            <line x1="90" y1="16" x2="90" y2="112" stroke="rgba(255,92,108,0.26)" stroke-dasharray="3 3"/>
-            <circle cx="64" cy="34" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M68 40L88 74M54 54L82 40M88 74L76 112M88 74L104 112" stroke="#FF5C6C" stroke-width="2.6" stroke-linecap="round"/>
-          `,
-        }),
+        title: 'Spine Alignment & ICC Elbow Rule',
+        goodText: 'Upright spine with ≤15° elbow straightening delta from upper arm horizontal to release.',
+        faultText: 'Falling away (>20° lateral tilt) or snapping a bent elbow straight.',
+        fixCue: 'Cue: "Keep your eyes level over the front hip and brush your ear at release."',
       },
     ],
+    comparisonTable: {
+      caption: 'Measured Biomechanical Differences (Typical Published Fast-Bowling Ranges)',
+      headers: ['Bowler', 'Action Alignment', 'Front-Knee Brace', 'Typical Pace', 'Release Style'],
+      rows: [
+        ['Glenn McGrath', 'Classical side-on (<20° counter-rot.)', 'Braced ~168°–176°', '130–136 km/h', 'High upright 12 o’clock'],
+        ['Jasprit Bumrah', 'Front-on / open chest', 'Firm ~160°–172°', '140–146 km/h', 'Hyperextended late whip'],
+        ['Shoaib Akhtar', 'Semi-open explosive', 'Strong ~162°–170°', '148–157 km/h', 'Fast round-to-high sling'],
+      ],
+    },
     archetypes: [
       {
-        name: 'Glenn McGrath & Wasim Akram',
+        name: 'Glenn McGrath',
         style: 'Classical Side-On Seam',
-        tag: 'Bowling · Control & Swing',
-        bestFor: 'Consistent line/length, outswing, and low injury risk.',
-        metrics: ['Aligned Hips/Shoulders', 'Tall 170°+ Brace', 'High 12 o’clock Arm'],
-        summary: 'Side-on back foot with minimal counter-rotation keeps the spine safely aligned and repeats the exact same release point ball after ball.',
+        tag: 'Bowling · Control & Bounce',
+        bestFor: 'Relentless line/length accuracy, seam movement, and low lower-back injury load.',
+        metrics: ['Side-On (<20° twist)', '168°–176° Brace', 'High 12 o’clock Arm'],
+        summary:
+          'Maintains a textbook side-on gather with minimal hip-shoulder counter-rotation, repeating the exact same high release point delivery after delivery.',
         cue: 'Show your front hip pocket to the batter at gather and pull your front elbow sharply into your ribs.',
-        drill: 'Target-Zone Channel Bowling: hit a 1-meter top-of-off rectangle for 12 balls straight.',
+        drill: 'Channel Target Bowling: hit a 1-meter top-of-off rectangle for 12 balls straight.',
         demoId: 'bowling-demo',
       },
       {
-        name: 'Jasprit Bumrah & Shoaib Akhtar',
-        style: 'Front-On Whip & Hyperextension',
+        name: 'Jasprit Bumrah',
+        style: 'Front-On Short-Run Whip',
         tag: 'Bowling · Pace & Deception',
-        bestFor: 'Explosive short-run pace and deceptive release angle.',
-        metrics: ['Open Chest Gather', 'Rapid Braced Block', 'Late Whip Acceleration'],
-        summary: 'Uses natural open-chest alignment plus a violently braced front leg so the entire kinetic chain fires rapidly toward the target.',
-        cue: 'Stay tall over the front knee and snap your bowling hand late — never muscle the ball early.',
-        drill: 'Short-Run Max-Effort Target Balls (6 steps) focusing purely on late arm speed.',
+        bestFor: 'High late release speed off a compact run-up with natural inward angle.',
+        metrics: ['Open-Chest Gather', 'Short Run-Up', 'Late Wrist Whip'],
+        summary:
+          'Pairs a calm, compact stuttering run-up with an ultra-fast braced front leg and natural elbow hyperextension that accelerates the ball late.',
+        cue: 'Stay tall over your front leg and accelerate your bowling hand late — never rush the start.',
+        drill: '6-step max-effort target balls focusing purely on late arm speed.',
         demoId: 'bowling-demo',
       },
       {
-        name: 'Kane Williamson vs Virat Kohli',
-        style: 'Still-Head Classical vs Dynamic Power',
+        name: 'Kane Williamson',
+        style: 'Still-Head Classical Batting',
         tag: 'Batting · Timing & Balance',
-        bestFor: 'Late contact under the eyes vs aggressive gap-piercing drives.',
-        metrics: ['Head Over Front Knee', 'Level Eyes', 'High Top-Hand Elbow'],
-        summary: 'Both keep their head remarkably still at ball impact; Williamson plays even later under his eyes while Kohli adds a higher backlift whip.',
-        cue: 'Keep your nose over the ball on impact and let your top elbow lead cleanly down the target line.',
-        drill: 'Drop-Feed Cover Drives focusing on freezing the head and holding the finish for 2 seconds.',
+        bestFor: 'Playing the ball late under the eyes on seaming or turning tracks.',
+        metrics: ['Quiet Head Over Ball', 'Level Eyes', 'Compact High Elbow'],
+        summary:
+          'Transfers weight decisively onto a balanced base while keeping his head extraordinarily still through contact, maximizing swing consistency.',
+        cue: 'Freeze your nose directly over the ball on impact and hold the finish for 2 seconds.',
+        drill: 'Drop-feed cover drives focusing on stillness through impact.',
         demoId: 'batting-demo',
       },
     ],
@@ -316,43 +205,17 @@ export const SPORT_GUIDES = {
     kicker: 'SHOOTING MECHANICS BLUEPRINT',
     headline: 'LEGS LOAD · ELBOW STACKS · ARC FLOWS',
     subhead:
-      'Great shooters transfer lower-body rhythm smoothly into an aligned shooting pocket and high rainbow release. Compare the 3 elite NBA shooting blueprints below.',
+      'Great shooters transfer lower-body rhythm smoothly into an aligned shooting pocket and high rainbow release. Study each phase on a real shooter below.',
     diagramSvg: buildPhotoBlueprint({
       src: './assets/guides/basketball-form.jpg',
       alt: 'Real basketball player executing a textbook right-handed jump shot release with biomechanical callouts',
-      footer: 'ONE-MOTION (CURRY) VS TWO-MOTION APEX (ALLEN / KD) · 48°–57° RELEASE',
+      footer: 'ONE-MOTION (CURRY) VS TWO-MOTION APEX (ALLEN) · 48°–57° RELEASE',
       callouts: [
         { num: '1', pinX: 308, pinY: 238, badgeX: 204, badgeY: 248, align: 'right', color: '#F5B942', title: 'VERTICAL LEG DRIVE', target: '115°–142° load → rise' },
         { num: '2', pinX: 336, pinY: 112, badgeX: 204, badgeY: 122, align: 'right', color: '#5CE1C6', title: 'STACKED ELBOW', target: '90° set · ≤10° flare' },
         { num: '3', pinX: 376, pinY: 56, badgeX: 468, badgeY: 64, align: 'left', color: '#5CE1C6', title: 'HIGH GOOSENECK', target: '48°–57° launch arc' },
       ],
     }),
-    steps: [
-      {
-        num: '1',
-        title: 'Legs Load Into One Smooth Rhythm',
-        target: '115°–142° knee dip',
-        why: 'Power for deep shots comes from hips rising in sync with your ball lift — shooting arms should aim, not heave.',
-        mistake: 'Separating legs and arms too early makes you lose effortless range from 3-point distance.',
-        drill: 'Ball-Hip Sync Drill: catch, dip knees and ball together, and release in one fluid upward wave.',
-      },
-      {
-        num: '2',
-        title: 'Stack the Elbow Under the Ball',
-        target: '85°–105° set · ≤ 10° flare',
-        why: 'When elbow, hip, and rim sit in one vertical plane, misses stay straight instead of drifting left or right.',
-        mistake: '"Chicken wing" elbow flare forces the guide hand to push the ball off-axis.',
-        drill: 'One-Hand Form Shooting (3 ft): 20 swishes focusing purely on a clean elbow-to-rim line.',
-      },
-      {
-        num: '3',
-        title: 'Launch High & Freeze the Gooseneck',
-        target: '48°–57° launch · 44°–53° entry',
-        why: 'Higher entry arcs widen the effective target area of the hoop dramatically, rewarding soft shooter’s bounces.',
-        mistake: 'Pushing flat off the chest shrinks the rim opening and forces perfect distance every time.',
-        drill: 'Rainbow Over-the-Hand Drill: hold your gooseneck frozen until the ball bounces twice.',
-      },
-    ],
     phases: [
       {
         num: '1',
@@ -361,20 +224,12 @@ export const SPORT_GUIDES = {
         target: '115°–142° dip',
         cue: 'Feet shoulder-width, hips dropped athletic, knees bent, and ball tucked calmly in your shooting pocket.',
         mistake: 'Standing stiff-legged forces your arms to heave the ball and breaks range.',
-        drill: 'Catch-and-Dip holds: freeze the loaded athletic pocket for 1 full second on 15 reps.',
-        svg: buildPhaseSvg({
-          label: 'Basketball phase 1: Athletic stance and shot pocket load',
+        drill: 'Catch-and-Dip holds: freeze the loaded pocket for 1 full second on 15 reps.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/basketball-p1-stance.jpg',
+          alt: 'Real basketball shooter in athletic stance and shot pocket load',
           badge: '1 · LOAD',
-          figureSvg: `
-            <circle cx="104" cy="54" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M102 62L92 98" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M100 68L116 84L130 78" stroke="#5CE1C6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="134" cy="76" r="6.5" stroke="#F5B942" stroke-width="1.8" fill="rgba(245,185,66,0.22)"/>
-            <path d="M92 98L112 122L98 146" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M92 98L104 124L90 146" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M105 114A12 12 0 0 1 108 130" stroke="#F5B942" stroke-width="1.8"/>
-            <text x="122" y="126" fill="#F5B942" font-size="8.5" font-weight="700">128°</text>
-          `,
+          angleTag: '115°–142° Dip',
         }),
       },
       {
@@ -384,20 +239,12 @@ export const SPORT_GUIDES = {
         target: '85°–105° elbow',
         cue: 'Drive up smoothly as the ball climbs past your eye; stack your shooting elbow directly under the ball.',
         mistake: 'Flaring the elbow outward causes misses to spray left and right.',
-        drill: 'Wall-Plane Lifts: shoot close-up keeping elbow, wrist, and eyebrow lined straight.',
-        svg: buildPhaseSvg({
-          label: 'Basketball phase 2: Stacked 90 degree elbow set point',
+        drill: 'Wall-plane lifts: shoot close-up keeping elbow, wrist, and eyebrow lined straight.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/basketball-p2-setpoint.jpg',
+          alt: 'Real basketball shooter rising into stacked 90 degree elbow set point',
           badge: '2 · SET POINT',
-          figureSvg: `
-            <circle cx="106" cy="48" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M104 56L102 92" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M104 62L126 62L126 38" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="126" cy="30" r="6.8" stroke="#F5B942" stroke-width="1.8" fill="rgba(245,185,66,0.22)"/>
-            <line x1="126" y1="30" x2="126" y2="146" stroke="rgba(92,225,198,0.22)" stroke-dasharray="3 3"/>
-            <path d="M102 92L108 120L100 146" stroke="#F7F9FB" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="119" y="55" width="7" height="7" stroke="#F5B942" stroke-width="1.4" fill="none"/>
-            <text x="134" y="64" fill="#F5B942" font-size="8.5" font-weight="700">90° stack</text>
-          `,
+          angleTag: '90° Stacked',
         }),
       },
       {
@@ -406,22 +253,13 @@ export const SPORT_GUIDES = {
         title: 'High Launch & Rainbow Arc',
         target: '48°–57° arc',
         cue: 'Extend vertically up through your toes, shoulders, and elbow so the ball leaves cleanly on a high rainbow path.',
-        mistake: 'Pushing flat from the chest shrinks the rim target area.',
-        drill: 'High-Arc Form Shooting: shoot over an imaginary tall pole straight in front of you.',
-        svg: buildPhaseSvg({
-          label: 'Basketball phase 3: High release and 52 degree rainbow arc',
+        mistake: 'Pushing flat from the chest shrinks the effective rim opening.',
+        drill: 'High-arc form shooting: launch cleanly over an imaginary tall pole in front of you.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/basketball-p3-release.jpg',
+          alt: 'Real basketball shooter at peak jump shot release',
           badge: '3 · RELEASE',
-          figureSvg: `
-            <path d="M196 42H214M208 42V56" stroke="#F5B942" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="96" cy="52" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M96 60L98 96" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M96 64L114 40L128 24" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M98 96L102 124L96 142" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M132 22Q166 -4 198 40" stroke="#F5B942" stroke-width="1.8" stroke-dasharray="4 3"/>
-            <circle cx="152" cy="14" r="6" stroke="#F5B942" stroke-width="1.6" fill="rgba(245,185,66,0.22)"/>
-            <line x1="128" y1="24" x2="174" y2="24" stroke="rgba(255,255,255,0.18)" stroke-dasharray="2 3"/>
-            <text x="138" y="38" fill="#F5B942" font-size="8.5" font-weight="700">52° arc</text>
-          `,
+          angleTag: '48°–57° Arc',
         }),
       },
       {
@@ -430,104 +268,74 @@ export const SPORT_GUIDES = {
         title: 'Frozen Gooseneck & Soft Land',
         target: 'Hold 1–2s',
         cue: 'Snap your fingers softly downward into the rim and hold your gooseneck until the ball lands, staying balanced.',
-        mistake: 'Dropping your shooting arm early ruins backspin and short-arms shots.',
-        drill: 'Cookie-Jar Holds: freeze your follow-through on 20 straight free throws.',
-        svg: buildPhaseSvg({
-          label: 'Basketball phase 4: Gooseneck follow-through and balanced landing',
+        mistake: 'Dropping your shooting arm early ruins backspin and leaves shots short.',
+        drill: 'Cookie-jar holds: freeze your follow-through on 20 straight free throws.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/basketball-p4-followthrough.jpg',
+          alt: 'Real basketball shooter holding frozen gooseneck follow-through',
           badge: '4 · GOOSENECK',
-          figureSvg: `
-            <circle cx="102" cy="50" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M102 58L100 94" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M102 62L122 36L134 26L142 36" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M100 94L112 120L106 146" stroke="#5CE1C6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M100 94L90 120L92 146" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="138" cy="30" r="10" stroke="#F5B942" stroke-width="1.3" stroke-dasharray="3 2"/>
-            <text x="148" y="48" fill="#7AF0D8" font-size="8.5" font-weight="700">Hold gooseneck</text>
-          `,
+          angleTag: 'Hold 1–2s',
         }),
       },
     ],
-    faultComparisons: [
+    checkpoints: [
       {
-        title: 'Shooting Elbow Alignment (Front View)',
-        fixCue: 'Tuck your shooting elbow directly under the ball so wrist, elbow, and hip form one clean vertical plane.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: 'Stacked Plane (≤10°)',
-          figureSvg: `
-            <line x1="104" y1="14" x2="104" y2="112" stroke="rgba(92,225,198,0.32)" stroke-dasharray="3 3"/>
-            <circle cx="90" cy="30" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M90 37V72M90 72L80 112M90 72L100 112" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M74 44L104 44L104 24" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="104" cy="18" r="5.5" fill="rgba(245,185,66,0.3)" stroke="#F5B942" stroke-width="1.5"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Elbow Flare (>18°)',
-          figureSvg: `
-            <circle cx="90" cy="30" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M90 37V72M90 72L80 112M90 72L100 112" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M76 44L126 54L104 26" stroke="#FF5C6C" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="104" cy="18" r="5.5" fill="rgba(245,185,66,0.3)" stroke="#F5B942" stroke-width="1.5"/>
-          `,
-        }),
+        title: 'Elbow Alignment Plane (Front View)',
+        goodText: 'Shooting wrist, elbow, and hip stacked vertically (≤10° elbow flare).',
+        faultText: '"Chicken-wing" elbow flare (>18°) pushes the shot off-axis.',
+        fixCue: 'Cue: "Tuck your shooting elbow directly under the basketball."',
       },
       {
-        title: 'Shot Arc Trajectory',
-        fixCue: 'Finish your fingers high above your eyebrow to create a soft rainbow entry angle into the rim.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: 'High Rainbow (50°)',
-          figureSvg: `
-            <path d="M138 48H156M152 48V62" stroke="#F5B942" stroke-width="1.6"/>
-            <circle cx="42" cy="70" r="6" fill="rgba(92,225,198,0.28)" stroke="#5CE1C6" stroke-width="1.6"/>
-            <path d="M46 66Q96 2 146 46" stroke="#5CE1C6" stroke-width="2.4" stroke-dasharray="4 3"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Flat Line Drive (34°)',
-          figureSvg: `
-            <path d="M138 48H156M152 48V62" stroke="#F5B942" stroke-width="1.6"/>
-            <circle cx="42" cy="70" r="6" fill="rgba(255,92,108,0.28)" stroke="#FF5C6C" stroke-width="1.6"/>
-            <path d="M46 68Q96 42 144 48" stroke="#FF5C6C" stroke-width="2.4" stroke-dasharray="4 3"/>
-          `,
-        }),
+        title: 'Launch Arc Trajectory (Side View)',
+        goodText: '48°–57° upward release creating a soft 44°–53° rim entry angle.',
+        faultText: 'Flat chest push (<42°) shrinks the rim target zone dramatically.',
+        fixCue: 'Cue: "Finish your fingers above eyebrow height toward the ceiling."',
       },
     ],
+    comparisonTable: {
+      caption: 'Measured Shooting Differences (Typical Optical-Tracking Reference Data)',
+      headers: ['Shooter', 'Motion Type', 'Release Time', 'Launch Arc', 'Release Point'],
+      rows: [
+        ['Stephen Curry', 'One-motion (on ascent)', '~0.38–0.42 s', '~50°–55° entry', 'Eye / forehead level'],
+        ['Ray Allen', 'Two-motion (at apex)', '~0.50–0.58 s', '~45°–49° entry', 'Above eyebrow'],
+        ['Kevin Durant', 'High-point hybrid lever', '~0.46–0.52 s', '~46°–51° entry', 'High overhead (~9 ft+)'],
+      ],
+    },
     archetypes: [
       {
         name: 'Stephen Curry',
         style: 'Pure One-Motion Quick Release',
         tag: 'Guard · Deep Range & Speed',
-        bestFor: 'Effortless 3-point range, pull-ups off the dribble, and lightning <0.4s release.',
-        metrics: ['Eye-Level Set Point', '55°–58° High Arc', 'Released on Ascent'],
-        summary: 'Zero pause between dip and release. Lower-body momentum flows continuously through the wrist snap, generating huge range with minimal jump.',
-        cue: 'Keep the ball rising continuously past your eyebrow and finish high off your index/middle fingers.',
-        drill: 'Rapid Catch-and-Dip 3s: shoot 10 quick-trigger shots releasing slightly before peak jump height.',
+        bestFor: 'Effortless 3-point range, pull-ups off the dribble, and lightning <0.42s release.',
+        metrics: ['Eye-Level Set', '~0.40s Release', 'High 50°–55° Arc'],
+        summary:
+          'Zero pause between dip and release. Lower-body energy flows continuously through the wrist snap, creating huge range with minimal jump height.',
+        cue: 'Keep the ball rising smoothly past your eyebrow and finish high off your index/middle fingers.',
+        drill: 'Rapid catch-and-dip 3s releasing slightly before peak jump height.',
         demoId: 'basketball-jumpshot',
       },
       {
         name: 'Ray Allen',
         style: 'Classic Two-Motion Apex Shot',
         tag: 'Wing · Textbook Repeatability',
-        bestFor: 'Balanced catch-and-shoot mid-range and tight defender contests.',
-        metrics: ['Above-Brow Set Point', '90° Tucked Elbow', 'Released at Apex'],
-        summary: 'Brings the ball to a crisp high set point above the eyebrow with a micro-pause before snapping the wrist aggressively at the peak of the jump.',
-        cue: 'Jump straight up, lock your elbow cleanly at 90°, pause a heartbeat, and snap down hard.',
-        drill: 'Stop-and-Pop 2-Motion Mid-Range: freeze the apex pose cleanly before every snap.',
+        bestFor: 'Balanced catch-and-shoot mid-range and tightly contested jump shots.',
+        metrics: ['Above-Brow Set', '90° Tucked Elbow', 'Released at Apex'],
+        summary:
+          'Elevates to a crisp high set point above the eyebrow with a brief micro-pause before snapping the wrist firmly at the very top of his jump.',
+        cue: 'Jump straight up, stack your elbow at 90°, pause a heartbeat, and snap cleanly down.',
+        drill: 'Stop-and-pop 2-motion mid-range freezing the apex pose cleanly before every snap.',
         demoId: 'basketball-freethrow',
       },
       {
         name: 'Kevin Durant',
-        style: 'High-Point Lever Release (Hybrid)',
-        tag: 'Forward · Unblockable Elevation',
+        style: 'High-Point Lever Release',
+        tag: 'Forward · Unblockable Height',
         bestFor: 'Tall wings/forwards creating uncontested mid-range and fadeaway shots.',
-        metrics: ['Ultra-High Set Point', '9 ft+ Release Plane', 'Smooth Leverage'],
-        summary: 'Releases extremely high above the head with slight elbow tuck compensation, using pure length and leverage to shoot comfortably over contests.',
-        cue: 'Elevate tall first, keep the hand directly centered beneath the ball, and let the wrist finish softly.',
-        drill: 'Over-a-Stick Pull-Ups: shoot over a coach holding a pad high overhead to groove a tall release.',
+        metrics: ['Overhead Release', 'Long Lever Arm', 'Smooth High Arc'],
+        summary:
+          'Uses pure elevation and an ultra-high release window directly above his head to shoot smoothly over outstretched contests.',
+        cue: 'Elevate tall first, keep your hand centered beneath the ball, and release softly.',
+        drill: 'Over-a-pad pull-ups shooting comfortably over a raised coach target.',
         demoId: 'basketball-jumpshot',
       },
     ],
@@ -537,9 +345,9 @@ export const SPORT_GUIDES = {
     id: 'volleyball',
     name: 'Volleyball',
     kicker: 'ATTACK & PLATFORM BLUEPRINT',
-    headline: 'PLANT ANCHORS · BOW DRAWS · WHIP FIRES',
+    headline: 'STANCE LOADS · BOW DRAWS · SPIKE WHIPS',
     subhead:
-      'Explosive spikes use a bow-and-arrow shoulder load exceeding 2,500°/s of internal rotation, while great passing freezes a flat rebound platform with zero arm swing.',
+      'Every explosive spike flows through 4 clear body positions: loaded penultimate stance, airborne bow-and-arrow draw, high-reach contact whip, and soft two-foot landing.',
     diagramSvg: buildPhotoBlueprint({
       src: './assets/guides/volleyball-form.jpg',
       alt: 'Real volleyball outside hitter airborne spiking above the net with biomechanical callouts',
@@ -550,32 +358,6 @@ export const SPORT_GUIDES = {
         { num: '3', pinX: 374, pinY: 36, badgeX: 204, badgeY: 56, align: 'right', color: '#5CE1C6', title: 'PEAK CONTACT REACH', target: '160°+ above net' },
       ],
     }),
-    steps: [
-      {
-        num: '1',
-        title: 'Penultimate Plant & Two-Arm Swing',
-        target: '105°–135° knee load',
-        why: 'A longer heel-to-toe second-to-last step brakes horizontal speed and converts it into explosive vertical lift.',
-        mistake: 'Jumping off a flat, narrow step steals 3–5 inches from your attack height.',
-        drill: 'Penultimate Block Jumps: 3×6 explosive 2-step jumps driving both arms high.',
-      },
-      {
-        num: '2',
-        title: 'Bow-and-Arrow Elbow Draw',
-        target: '30°–90° elbow · ≥90° shoulder',
-        why: 'Pulling the elbow high behind your ear shortens arm inertia while storing huge elastic torque across the chest.',
-        mistake: 'Dropping the elbow below the shoulder ("low draw") strains the rotator cuff and hits into the net.',
-        drill: 'High-Elbow Band External Rotations + Wall Bow Draws (20 slow-to-fast reps).',
-      },
-      {
-        num: '3',
-        title: 'Whip High & Snap Through',
-        target: '160°+ contact · ≥122% reach',
-        why: 'Pulling your guide arm down into your ribs whips your hitting shoulder overhead to contact the ball high and in front.',
-        mistake: 'Swinging late or under the ball arches the lower back and cuts downward angle.',
-        drill: 'Self-Toss High Contact Snap: strike over a raised rope aiming for the back 3 meters.',
-      },
-    ],
     phases: [
       {
         num: '1',
@@ -585,20 +367,11 @@ export const SPORT_GUIDES = {
         cue: 'Take a long heel-to-toe penultimate step, drop hips low, and sweep both arms straight back before punching up.',
         mistake: 'Stopping flat-footed steals 3–5 inches from your vertical jump.',
         drill: '3×6 penultimate block jumps driving both hands high above your head.',
-        svg: buildPhaseSvg({
-          label: 'Volleyball phase 1: Stance and penultimate plant load',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/volleyball-p1-stance.jpg',
+          alt: 'Real volleyball hitter in low penultimate approach stance with arms back',
           badge: '1 · STANCE',
-          figureSvg: `
-            <circle cx="114" cy="58" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M110 66L90 96" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M106 72L68 62" stroke="#F5B942" stroke-width="2.8" stroke-linecap="round"/>
-            <path d="M106 72L76 80" stroke="#F5B942" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/>
-            <path d="M90 96L122 118L108 146" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M90 96L108 124L84 146" stroke="#F7F9FB" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M62 60C58 76 66 94 94 102" stroke="#F5B942" stroke-width="1.5" stroke-dasharray="3 3"/>
-            <text x="128" y="122" fill="#5CE1C6" font-size="8.5" font-weight="700">118° load</text>
-            <text x="40" y="54" fill="#F5B942" font-size="8.2" font-weight="700">Arms back</text>
-          `,
+          angleTag: '105°–135° Load',
         }),
       },
       {
@@ -608,23 +381,12 @@ export const SPORT_GUIDES = {
         target: '30°–90° elbow',
         cue: 'Open your chest to the setter in mid-air, point your guide arm up at the ball, and draw your hitting elbow high behind your ear.',
         mistake: 'Dropping your elbow below shoulder height kills whip power and strains your shoulder.',
-        drill: 'Wall Bow Draws: 20 reps drawing elbow high behind ear while pointing guide hand tall.',
-        svg: buildPhaseSvg({
-          label: 'Volleyball phase 2: Making the bow in mid-air',
+        drill: 'Wall bow draws: 20 reps pulling elbow high behind ear while pointing guide hand tall.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/volleyball-p2-bow.jpg',
+          alt: 'Real volleyball hitter airborne in bow-and-arrow draw shape',
           badge: '2 · THE BOW',
-          figureSvg: `
-            <line x1="186" y1="48" x2="186" y2="148" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-dasharray="4 3"/>
-            <circle cx="174" cy="28" r="6.5" stroke="#F5B942" stroke-width="1.7" fill="rgba(245,185,66,0.22)"/>
-            <circle cx="116" cy="48" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M114 56L106 90" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M113 62L144 42L160 28" stroke="#5CE1C6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M113 62L80 58L70 38" stroke="#F5B942" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M106 90L88 110L74 128" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M106 90L116 112L102 132" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M74 34A22 22 0 0 1 116 32" stroke="#F5B942" stroke-width="1.4" stroke-dasharray="2 2"/>
-            <text x="20" y="38" fill="#F5B942" font-size="8.2" font-weight="700">High bow</text>
-            <text x="136" y="70" fill="#7AF0D8" font-size="8" font-weight="700">Guide arm</text>
-          `,
+          angleTag: 'High Elbow Draw',
         }),
       },
       {
@@ -635,21 +397,11 @@ export const SPORT_GUIDES = {
         cue: 'Pull your guide arm down into your ribs to fire your hitting shoulder overhead, contacting the ball high and in front with a wrist snap.',
         mistake: 'Swinging late behind your head arches the lower back and removes downward angle.',
         drill: 'High-reach self-toss snaps over a raised rope aiming for the back 3 meters.',
-        svg: buildPhaseSvg({
-          label: 'Volleyball phase 3: Peak contact spike above the net',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/volleyball-p3-spike.jpg',
+          alt: 'Real volleyball hitter at peak overhead spike contact above the net',
           badge: '3 · SPIKE',
-          figureSvg: `
-            <line x1="176" y1="62" x2="176" y2="148" stroke="rgba(255,255,255,0.28)" stroke-width="2.2" stroke-dasharray="4 3"/>
-            <circle cx="144" cy="18" r="6.8" stroke="#F5B942" stroke-width="1.8" fill="rgba(245,185,66,0.26)"/>
-            <circle cx="114" cy="54" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M114 62L108 94" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M114 64L128 38L140 22" stroke="#5CE1C6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M114 64L96 80L106 88" stroke="#F5B942" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M108 94L118 116L108 134" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M108 94L92 114L84 132" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M150 22L210 82" stroke="#F5B942" stroke-width="1.8" stroke-dasharray="4 3"/>
-            <text x="160" y="34" fill="#7AF0D8" font-size="8.2" font-weight="700">168° snap</text>
-          `,
+          angleTag: '160°+ Contact',
         }),
       },
       {
@@ -657,108 +409,75 @@ export const SPORT_GUIDES = {
         phaseName: 'Follow-Through',
         title: 'Decelerate & Soft Two-Foot Land',
         target: 'Both feet · 135°',
-        cue: 'Sweep your hitting arm cleanly across your body and absorb the landing softly on both knees well clear of the net.',
+        cue: 'Sweep your hitting arm cleanly across your body and absorb the landing softly on both bent knees well clear of the net.',
         mistake: 'Landing stiffly on one leg multiplies knee ACL stress and risks touching the net.',
-        drill: 'Stick-Landing Spikes: land on two bent feet and freeze silently for 2 seconds.',
-        svg: buildPhaseSvg({
-          label: 'Volleyball phase 4: Follow-through and balanced two-foot landing',
+        drill: 'Stick-landing spikes: land on two bent feet and freeze silently for 2 seconds.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/volleyball-p4-landing.jpg',
+          alt: 'Real volleyball hitter completing spike follow-through and soft two-foot landing',
           badge: '4 · LANDING',
-          figureSvg: `
-            <line x1="186" y1="54" x2="186" y2="148" stroke="rgba(255,255,255,0.2)" stroke-width="2" stroke-dasharray="4 3"/>
-            <circle cx="114" cy="58" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M112 66L102 96" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M110 70L132 92L116 108" stroke="#5CE1C6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M110 70L92 84L84 74" stroke="#F7F9FB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M102 96L122 120L110 146" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M102 96L86 120L80 146" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M132 48C148 70 142 96 118 106" stroke="#F5B942" stroke-width="1.5" stroke-dasharray="3 3"/>
-            <text x="128" y="138" fill="#7AF0D8" font-size="8.2" font-weight="700">2-foot soft land</text>
-          `,
+          angleTag: 'Soft 2-Foot Land',
         }),
       },
     ],
-    faultComparisons: [
+    checkpoints: [
       {
         title: 'Bow-and-Arrow Elbow Height',
-        fixCue: 'Keep your drawing elbow above shoulder height like pulling a bowstring — never drop it down near your ribs.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: 'High Elbow Draw',
-          figureSvg: `
-            <circle cx="94" cy="34" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M92 41L86 74M86 74L74 106M86 74L98 106" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M92 46L122 28L134 18" stroke="#5CE1C6" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M92 46L60 40L52 24" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Low Dropped Elbow',
-          figureSvg: `
-            <circle cx="94" cy="34" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M92 41L86 74M86 74L74 106M86 74L98 106" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M92 46L122 28L134 18" stroke="#F5B942" stroke-width="2.2" stroke-linecap="round"/>
-            <path d="M92 46L60 68L50 56" stroke="#FF5C6C" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-          `,
-        }),
+        goodText: 'Drawing elbow pulled high above shoulder line (≥90° shoulder lift) stores safe chest torque.',
+        faultText: 'Dropped elbow near ribs forces rotator-cuff strain and hits into the net.',
+        fixCue: 'Cue: "Point your guide arm tall and pull your hitting elbow back above your ear."',
       },
       {
         title: 'Landing Mechanics After Spike',
-        fixCue: 'Land evenly on both feet with soft bent knees to protect joints and reset fast for the next rally.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: 'Soft 2-Foot Land',
-          figureSvg: `
-            <circle cx="90" cy="34" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M90 41V68" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M90 68L70 90L76 112" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M90 68L110 90L104 112" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Stiff 1-Leg Land',
-          figureSvg: `
-            <circle cx="90" cy="30" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M90 37V66" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M90 66L90 112" stroke="#FF5C6C" stroke-width="3" stroke-linecap="round"/>
-            <path d="M90 66L114 82L122 98" stroke="#F5B942" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-          `,
-        }),
+        goodText: 'Even two-foot landing with soft 130°–145° bent knees absorbs impact safely.',
+        faultText: 'Stiff single-leg landing spikes knee load and slows transition speed.',
+        fixCue: 'Cue: "Land quietly on both balls of your feet, then sink into your knees."',
       },
     ],
+    comparisonTable: {
+      caption: 'Measured Volleyball Swing & Passing Differences (Biomechanical Standards)',
+      headers: ['Position / Style', 'Elbow Draw', 'Contact Extension', 'Ideal Tempo', 'Primary Goal'],
+      rows: [
+        ['High-Ball Bow & Arrow', '30°–90° high draw', '160°–178° reach', 'High / out-of-system', 'Steep angle & shoulder health'],
+        ['Circular Fast Whip', 'Compact low-to-high', '155°–172° whip', 'Quick / tempo sets', 'Max hand speed vs blocks'],
+        ['Frozen-Platform Libero', '165°–180° locked', 'Zero arm swing', 'Serve receive', 'Soft rebound accuracy'],
+      ],
+    },
     archetypes: [
       {
-        name: 'Bow-and-Arrow Power Hitter',
+        name: 'Outside Hitter — Bow & Arrow',
         style: 'High Linear Draw (Classic)',
-        tag: 'Outside Hitter · Shoulder Safety',
-        bestFor: 'High-ball attacking, heavy jump serves, and long-term shoulder health.',
-        metrics: ['High Back Elbow', 'Chest Open to Setter', 'Steep Wrist Snap'],
-        summary: 'Draws the elbow directly back above shoulder height like a bowstring, maximizing torque transfer and steep downward attack angles.',
+        tag: 'Attack · Shoulder Safety & Angle',
+        bestFor: 'High-ball attacking, heavy jump serves, and long-term rotator cuff health.',
+        metrics: ['High Back Elbow', 'Open Chest Load', 'Steep Wrist Snap'],
+        summary:
+          'Draws the hitting elbow directly back above shoulder height like a bowstring, maximizing torque transfer and steep downward angles.',
         cue: 'Show your chest to the setter in mid-air, tuck your guide arm down, and reach tall.',
-        drill: 'Target Line & Cross-Court Spikes focusing on identical high contact points.',
+        drill: 'Target line & cross-court spikes focusing on identical high contact points.',
         demoId: 'volleyball-spike',
       },
       {
-        name: 'Circular Snap-Whip Attacker',
+        name: 'Opposite — Circular Fast Whip',
         style: 'Fluid Fast-Swing (Modern)',
-        tag: 'Quick Middle / Opposite · Velocity',
+        tag: 'Attack · Quick Tempo Velocity',
         bestFor: 'Fast-tempo sets and deceptive wrist redirection around double blocks.',
         metrics: ['Compact Fast Draw', '2,500°/s+ Whip', 'Explosive Core Crunch'],
-        summary: 'Keeps the arm relaxed in a low-to-high circular arc so the entire torso and forearm whip violently through impact.',
-        cue: 'Stay loose through the draw — let the core snap trigger the hand speed.',
-        drill: 'Down-Ball Tempo Reps against a wall concentrating on pure wrist snap speed.',
+        summary:
+          'Keeps the arm loose in a fluid circular arc so torso rotation and forearm whip violently through contact with minimal wind-up.',
+        cue: 'Stay relaxed through the draw — let your core snap trigger hand speed.',
+        drill: 'Down-ball tempo reps against a wall focusing on wrist snap speed.',
         demoId: 'volleyball-spike',
       },
       {
-        name: 'Frozen-Platform Libero',
+        name: 'Libero — Frozen Platform',
         style: 'Zero-Swing Rebound Passing',
         tag: 'Serve Receive · Precision',
-        bestFor: 'Neutralizing 100+ km/h jump serves and pinpoint out-of-system passes.',
-        metrics: ['165°–180° Elbows', '28°–50° Rebound Angle', 'Knee Cushion'],
-        summary: 'Locks both elbows completely flat and lets lower-body knee flexion absorb speed instead of swinging the arms upward.',
+        bestFor: 'Neutralizing heavy jump serves and delivering pinpoint out-of-system passes.',
+        metrics: ['165°–180° Elbows', '28°–50° Angle', 'Knee Cushion'],
+        summary:
+          'Locks both elbows straight and absorbs speed smoothly with knee flexion rather than swinging the arms upward.',
         cue: 'Angle early, shrug shoulders forward, and freeze your platform until the ball leaves.',
-        drill: 'Silent Wall Target Passes: 25 reps with zero elbow bend or upward arm swing.',
+        drill: 'Silent wall target passes: 25 reps with zero elbow bend.',
         demoId: 'volleyball-pass',
       },
     ],
@@ -770,7 +489,7 @@ export const SPORT_GUIDES = {
     kicker: 'STRIKING MECHANICS BLUEPRINT',
     headline: 'PLANT LOCKS · HIPS WHIP · CHEST CONTROLS',
     subhead:
-      'Power comes from a braced plant foot and hip-to-knee whip acceleration — while trajectory (low laser vs curling dip) is controlled entirely by torso lean.',
+      'Power comes from a braced plant foot and hip-to-knee whip acceleration — while trajectory (low laser vs curling dip) is controlled directly by torso lean.',
     diagramSvg: buildPhotoBlueprint({
       src: './assets/guides/soccer-form.jpg',
       alt: 'Real soccer striker executing an instep power drive with biomechanical callouts',
@@ -781,32 +500,6 @@ export const SPORT_GUIDES = {
         { num: '3', pinX: 318, pinY: 126, badgeX: 444, badgeY: 108, align: 'left', color: '#5CE1C6', title: 'CHEST OVER BALL', target: '+6° to +22° low drive' },
       ],
     }),
-    steps: [
-      {
-        num: '1',
-        title: 'Plant Foot Anchors the Chain',
-        target: '130°–152° support knee',
-        why: 'Planting 5–10 cm beside the ball with a flexed knee absorbs 2–3× body weight and lets the pelvis pivot dynamically.',
-        mistake: 'Planting too far behind balloons the ball high; planting too close jams your kicking hip.',
-        drill: 'Freeze-Plant Approach: 3-step run-up and freeze on the plant leg for 2 full seconds.',
-      },
-      {
-        num: '2',
-        title: 'Coil & Whip the Kicking Leg',
-        target: '≤98° backswing · 130°–150° impact',
-        why: 'The thigh fires forward first, then brakes so the lower leg whips through past 1,800°/s with a locked ankle.',
-        mistake: 'Swinging a stiff, straight leg from the hip loses explosive lace-strike velocity.',
-        drill: 'Hip-Snap Wall Drives: hit 15 crisp instep strikes focusing on a tight heel-to-glute coil.',
-      },
-      {
-        num: '3',
-        title: 'Chest Angle Controls Height & Spin',
-        target: '+6° to +22° low · open = curl',
-        why: 'Chest over the ball drives flat lasers under the crossbar; leaning slightly away opens the hip for wicked side-spin curl.',
-        mistake: 'Leaning backward on power shots sends the ball soaring into the stands.',
-        drill: 'Alternate 5 low waist-high power drives with 5 curled far-post finesse shots.',
-      },
-    ],
     phases: [
       {
         num: '1',
@@ -816,18 +509,11 @@ export const SPORT_GUIDES = {
         cue: 'Approach at 30°–45° and plant your non-kicking foot beside the ball pointing at your target with a firm flexed knee.',
         mistake: 'Planting behind the ball forces you to lean back and sky the shot.',
         drill: 'Freeze-plant 3-step run-ups checking toes aim dead straight at target.',
-        svg: buildPhaseSvg({
-          label: 'Soccer phase 1: Angled approach and plant foot beside ball',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/soccer-p1-plant.jpg',
+          alt: 'Real soccer striker planting non-kicking foot beside ball',
           badge: '1 · PLANT',
-          figureSvg: `
-            <circle cx="152" cy="142" r="6" stroke="#F5B942" stroke-width="1.8" fill="rgba(245,185,66,0.25)"/>
-            <circle cx="116" cy="52" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M114 60L106 94" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M112 66L138 78" stroke="#F5B942" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M106 94L126 120L132 146" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M106 94L84 116L68 134" stroke="#F7F9FB" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <text x="142" y="128" fill="#5CE1C6" font-size="8.2" font-weight="700">Beside ball</text>
-          `,
+          angleTag: '130°–152° Knee',
         }),
       },
       {
@@ -838,19 +524,11 @@ export const SPORT_GUIDES = {
         cue: 'Coil your kicking heel high toward your glute while your opposite arm opens wide to stabilize rotational torque.',
         mistake: 'Keeping the kicking leg straight kills whip speed through the ball.',
         drill: 'Hip-snap shadow swings pausing briefly at peak heel coil.',
-        svg: buildPhaseSvg({
-          label: 'Soccer phase 2: Kicking leg backswing coil and balance arm',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/soccer-p2-coil.jpg',
+          alt: 'Real soccer striker in kicking leg backswing coil',
           badge: '2 · COIL',
-          figureSvg: `
-            <circle cx="154" cy="142" r="6" stroke="#F5B942" stroke-width="1.8" fill="rgba(245,185,66,0.25)"/>
-            <circle cx="118" cy="52" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M116 60L108 94" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M114 66L146 60" stroke="#5CE1C6" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M108 94L124 120L128 146" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M108 94L82 114L60 98" stroke="#F5B942" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M74 108A16 16 0 0 0 92 104" stroke="#F5B942" stroke-width="1.4"/>
-            <text x="40" y="90" fill="#F5B942" font-size="8.2" font-weight="700">≤98° coil</text>
-          `,
+          angleTag: '≤98° Coil',
         }),
       },
       {
@@ -860,21 +538,12 @@ export const SPORT_GUIDES = {
         target: '+6° to +22° lean',
         cue: 'Keep your chest and eyes stacked right over the ball and strike with your ankle locked toes-down on the laces.',
         mistake: 'Floppy ankle or leaning back loses velocity and sends the shot high.',
-        drill: 'Low-Bar Driven Targets: keep 15 crisp instep drives below waist height.',
-        svg: buildPhaseSvg({
-          label: 'Soccer phase 3: Locked laces contact with chest over ball',
+        drill: 'Low-bar driven targets: keep 15 crisp instep drives below waist height.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/soccer-p3-contact.jpg',
+          alt: 'Real soccer striker at locked-laces instep contact',
           badge: '3 · CONTACT',
-          figureSvg: `
-            <circle cx="144" cy="140" r="6.5" stroke="#F5B942" stroke-width="1.8" fill="rgba(245,185,66,0.28)"/>
-            <line x1="144" y1="30" x2="144" y2="148" stroke="rgba(92,225,198,0.22)" stroke-dasharray="3 3"/>
-            <circle cx="132" cy="54" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M128 62L112 94" stroke="#5CE1C6" stroke-width="3" stroke-linecap="round"/>
-            <path d="M124 68L150 76" stroke="#F7F9FB" stroke-width="2.3" stroke-linecap="round"/>
-            <path d="M112 94L126 120L124 146" stroke="#F7F9FB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M112 94L126 122L138 140" stroke="#5CE1C6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M150 138L212 118" stroke="#F5B942" stroke-width="1.8" stroke-dasharray="4 3"/>
-            <text x="154" y="54" fill="#7AF0D8" font-size="8.2" font-weight="700">Chest over ball</text>
-          `,
+          angleTag: 'Locked Laces',
         }),
       },
       {
@@ -884,82 +553,49 @@ export const SPORT_GUIDES = {
         target: 'Land on strike foot',
         cue: 'Drive your kicking leg cleanly toward the target and allow your momentum to hop gently onto your striking foot.',
         mistake: 'Stopping the swing at the ball robs distance and accuracy.',
-        drill: 'Strike-and-Hop reps: land softly 1 step forward on your kicking foot.',
-        svg: buildPhaseSvg({
-          label: 'Soccer phase 4: Follow-through toward target and hop landing',
+        drill: 'Strike-and-hop reps: land softly 1 step forward on your kicking foot.',
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/soccer-p4-followthrough.jpg',
+          alt: 'Real soccer striker in full power follow-through',
           badge: '4 · FOLLOW',
-          figureSvg: `
-            <circle cx="128" cy="54" r="8.5" stroke="#F7F9FB" stroke-width="2.2" fill="#18222B"/>
-            <path d="M124 62L108 94" stroke="#F7F9FB" stroke-width="3" stroke-linecap="round"/>
-            <path d="M120 68L92 84" stroke="#F7F9FB" stroke-width="2.3" stroke-linecap="round"/>
-            <path d="M108 94L142 104L172 90" stroke="#5CE1C6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M108 94L102 120L98 140" stroke="#F7F9FB" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M174 88Q198 76 218 68" stroke="#F5B942" stroke-width="1.6" stroke-dasharray="4 3"/>
-            <text x="152" y="122" fill="#7AF0D8" font-size="8.2" font-weight="700">Swing through</text>
-          `,
+          angleTag: 'Swing Through',
         }),
       },
     ],
-    faultComparisons: [
+    checkpoints: [
       {
         title: 'Torso Lean on Power Drives',
-        fixCue: 'Keep your chest stacked over the ball to keep driven strikes flat and hard under the crossbar.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: 'Chest Over Ball',
-          figureSvg: `
-            <circle cx="106" cy="34" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M102 41L86 72" stroke="#5CE1C6" stroke-width="2.8" stroke-linecap="round"/>
-            <path d="M86 72L98 112M86 72L116 104" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round"/>
-            <circle cx="122" cy="108" r="5" stroke="#F5B942" stroke-width="1.5" fill="rgba(245,185,66,0.28)"/>
-            <path d="M128 106L164 88" stroke="#5CE1C6" stroke-width="2" stroke-dasharray="3 2"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Leaning Back (Skied)',
-          figureSvg: `
-            <circle cx="64" cy="36" r="7" stroke="#F7F9FB" stroke-width="2"/>
-            <path d="M68 42L88 74" stroke="#FF5C6C" stroke-width="2.8" stroke-linecap="round"/>
-            <path d="M88 74L98 112M88 74L116 104" stroke="#F7F9FB" stroke-width="2.4" stroke-linecap="round"/>
-            <circle cx="122" cy="108" r="5" stroke="#F5B942" stroke-width="1.5" fill="rgba(245,185,66,0.28)"/>
-            <path d="M126 102L152 24" stroke="#FF5C6C" stroke-width="2" stroke-dasharray="3 2"/>
-          `,
-        }),
+        goodText: 'Chest stacked forward (+6° to +22°) keeps full-power shots low and dipping.',
+        faultText: 'Leaning backward skies the ball over the crossbar.',
+        fixCue: 'Cue: "Keep your nose directly above the ball until after contact."',
       },
       {
-        title: 'Plant Foot Distance',
-        fixCue: 'Step firmly right beside the ball (5–10 cm away) — never reach forward from behind it.',
-        doSvg: buildFaultSvg({
-          isGood: true,
-          note: 'Beside Ball (5–10 cm)',
-          figureSvg: `
-            <line x1="88" y1="30" x2="88" y2="112" stroke="rgba(92,225,198,0.3)" stroke-dasharray="3 3"/>
-            <path d="M74 112H92" stroke="#5CE1C6" stroke-width="4" stroke-linecap="round"/>
-            <circle cx="110" cy="106" r="6.5" stroke="#F5B942" stroke-width="1.7" fill="rgba(245,185,66,0.3)"/>
-          `,
-        }),
-        dontSvg: buildFaultSvg({
-          isGood: false,
-          note: 'Too Far Behind',
-          figureSvg: `
-            <path d="M36 112H54" stroke="#FF5C6C" stroke-width="4" stroke-linecap="round"/>
-            <path d="M56 108H100" stroke="#FF5C6C" stroke-width="1.4" stroke-dasharray="3 2"/>
-            <circle cx="120" cy="106" r="6.5" stroke="#F5B942" stroke-width="1.7" fill="rgba(245,185,66,0.3)"/>
-          `,
-        }),
+        title: 'Plant Foot Spacing',
+        goodText: 'Planted 5–10 cm beside the ball with toes aimed straight at target.',
+        faultText: 'Planted too far behind forces reaching and ruins lace contact.',
+        fixCue: 'Cue: "Step firmly right alongside the ball, never behind it."',
       },
     ],
+    comparisonTable: {
+      caption: 'Measured Striking Differences (Typical Match-Biomechanics Profiles)',
+      headers: ['Player', 'Strike Type', 'Approach Angle', 'Torso Lean', 'Ball Flight'],
+      rows: [
+        ['Cristiano Ronaldo', 'Power instep / knuckle', '~35°–45° wide', '+10° to +22° forward', 'Low laser / late dip'],
+        ['Lionel Messi', 'Curled side-foot finesse', '~20°–30° compact', '−4° to +4° open hip', 'High side-spin bend'],
+        ['Kevin De Bruyne', 'Whipped driven cross', '~30°–40° dynamic', 'Lateral balance tilt', 'Flat dipping whip'],
+      ],
+    },
     archetypes: [
       {
         name: 'Cristiano Ronaldo',
         style: 'Power Instep & Dipping Knuckle',
         tag: 'Striker · Velocity & Dip',
         bestFor: 'Long-range driven lasers, dipping free kicks, and ruthless box finishes.',
-        metrics: ['45° Approach Angle', 'Chest Over Ball (+16°)', 'Locked Instep Whip'],
-        summary: 'Runs aggressively onto the balls of the feet, slams the plant foot firm, and drives his chest forward through a violent lower-leg whip.',
+        metrics: ['35°–45° Approach', 'Chest Over Ball', 'Locked Instep Whip'],
+        summary:
+          'Drives aggressively onto the balls of the feet, plants firmly beside the ball, and stacks his chest forward through a violent lower-leg whip.',
         cue: 'Keep your chin over the ball, lock toes down, and hop forward onto your striking foot.',
-        drill: 'Low-Bar Driven Targets: keep 15 full-power strikes strictly below waist height.',
+        drill: 'Low-bar driven targets: keep 15 full-power strikes strictly below waist height.',
         demoId: 'soccer-instep',
       },
       {
@@ -967,21 +603,23 @@ export const SPORT_GUIDES = {
         style: 'Precision Curl & Finesse',
         tag: 'Playmaker · Spin & Placement',
         bestFor: 'Far-post side-netting finishes and curling free kicks over defensive walls.',
-        metrics: ['Compact Approach', 'Open-Hip Tilt (−4°)', 'High Back/Side Spin'],
-        summary: 'Uses a shorter, compact backswing paired with elite lateral trunk tilt so his instep wraps effortlessly across the ball for sudden late dip.',
+        metrics: ['Compact Approach', 'Open-Hip Lean', 'High Side-Spin'],
+        summary:
+          'Uses a compact backswing paired with lateral torso tilt so his instep wraps effortlessly across the ball for sudden late curve.',
         cue: 'Open your hip early, lean slightly away from the ball, and brush smoothly toward the far post.',
-        drill: 'Dummy-Gate Far-Post Curl: bend 15 strikes around a mannequin inside the back post.',
+        drill: 'Dummy-gate far-post curl: bend 15 strikes around a mannequin inside the back post.',
         demoId: 'soccer-finesse',
       },
       {
-        name: 'Kevin De Bruyne & David Beckham',
+        name: 'Kevin De Bruyne',
         style: 'Whipped Dead-Ball & Driven Cross',
         tag: 'Midfielder · Accuracy & Curve',
-        bestFor: 'Early whipped crosses, switched passes, and high-consistency set pieces.',
-        metrics: ['Wide Balance Arm', '40° Lateral Sweep', 'High Follow-Through'],
-        summary: 'Balances massive hip-shoulder counter-rotation with a wide non-kicking arm to whip flat, bending deliveries into tight corridors.',
+        bestFor: 'Early whipped crosses, switched balls, and bending dead-ball deliveries.',
+        metrics: ['Wide Balance Arm', 'Lateral Sweep', 'High Follow-Through'],
+        summary:
+          'Balances hip-shoulder counter-rotation with a wide non-kicking arm to whip flat, bending deliveries into tight corridors.',
         cue: 'Reach your non-kicking arm wide as your leg cocks, then pull it tight on contact.',
-        drill: 'Zone-Switch Whipped Balls: strike 12 bending passes landing inside a 3m target box.',
+        drill: 'Zone-switch whipped balls: land 12 bending passes inside a 3m target box.',
         demoId: 'soccer-finesse',
       },
     ],

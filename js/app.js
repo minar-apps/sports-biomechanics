@@ -6,7 +6,7 @@ import { SOCCER_SPORT } from './sports/soccer.js';
 import { SPORT_GUIDES } from './guides-data.js';
 import { PoseEngine } from './pose-engine.js';
 import { OverlayRenderer } from './renderer.js';
-import { Biomechanics3DViewer } from './viewer-3d.js';
+import { FrozenTurntableController } from './studio3d.js';
 import { CameraManager, DrawingController, ClipExporter, SessionStore } from './video-tools.js';
 import { DemoPlayer } from './demo-generator.js';
 
@@ -99,7 +99,6 @@ const ui = {
   engineStatusPill: $('engineStatusPill'),
   engineStatusText: $('engineStatusText'),
   tabAnalyze: $('tabAnalyze'),
-  tabLive: $('tabLive'),
   tabStudio3d: $('tabStudio3d'),
   tabSessions: $('tabSessions'),
   tabGuides: $('tabGuides'),
@@ -108,6 +107,7 @@ const ui = {
   sessionsCountBadge: $('sessionsCountBadge'),
 
   workspaceView: $('workspaceView'),
+  studio3dView: $('studio3dView'),
   sessionsView: $('sessionsView'),
   guidesView: $('guidesView'),
   guidesSportPills: $('guidesSportPills'),
@@ -148,7 +148,6 @@ const ui = {
   emptyStateOverlay: $('emptyStateOverlay'),
   emptyTitle: $('emptyTitle'),
   emptyDesc: $('emptyDesc'),
-  liveIdleOverlay: $('liveIdleOverlay'),
   scanOverlay: $('scanOverlay'),
   scanStatusTitle: $('scanStatusTitle'),
   scanPctText: $('scanPctText'),
@@ -162,8 +161,6 @@ const ui = {
   demoPrimaryLabel: $('demoPrimaryLabel'),
   btnDemoSecondary: $('btnDemoSecondary'),
   demoSecondaryLabel: $('demoSecondaryLabel'),
-  btnStartCamera: $('btnStartCamera'),
-  btnStartCameraFront: $('btnStartCameraFront'),
 
   liveControlsBar: $('liveControlsBar'),
   btnStopCamera: $('btnStopCamera'),
@@ -255,11 +252,9 @@ const demoCtx = demoCanvas.getContext('2d');
 
 const poseEngine = new PoseEngine();
 const renderer = new OverlayRenderer(ui.stageCanvas);
-const viewer3D = ui.stage3DCanvas
-  ? new Biomechanics3DViewer(ui.stage3DCanvas, {
-      onCameraChange: ({ preset, autoOrbit }) => syncOrbitPresetUI(preset, autoOrbit),
-    })
-  : null;
+const studio3d = ui.studio3dView ? new FrozenTurntableController(ui.studio3dView) : null;
+const viewer3D = null;
+let userPickedStudioSport = false;
 const camera = new CameraManager();
 const demo = new DemoPlayer();
 const store = new SessionStore();
@@ -1126,27 +1121,24 @@ function findCachedScannedFrame(timeSec) {
 
 function syncWorkspaceVisibility() {
   const isAnalyzeTab = state.tab === 'analyze';
-  const isLiveTab = state.tab === 'live';
   const isStudio3dTab = state.tab === 'studio3d';
   const isSessionsTab = state.tab === 'sessions';
   const isGuidesTab = state.tab === 'guides';
 
-  ui.workspaceView.hidden = isSessionsTab || isGuidesTab;
+  ui.workspaceView.hidden = !isAnalyzeTab;
+  if (ui.studio3dView) ui.studio3dView.hidden = !isStudio3dTab;
   ui.sessionsView.hidden = !isSessionsTab;
   if (ui.guidesView) ui.guidesView.hidden = !isGuidesTab;
 
   const hasAnalyzeSource = state.sourceType === 'video' || state.sourceType === 'demo';
   const hasLiveSource = state.sourceType === 'live';
   const hasAnySource = hasAnalyzeSource || hasLiveSource;
-  const show3D = hasAnySource && state.viewMode === '3d' && Boolean(viewer3D);
 
   ui.stageCard.classList.toggle('is-idle', state.sourceType === 'none');
-  ui.emptyStateOverlay.hidden = !((isAnalyzeTab || isStudio3dTab) && !hasAnalyzeSource);
-  ui.liveIdleOverlay.hidden = !(isLiveTab && !hasLiveSource);
+  ui.emptyStateOverlay.hidden = !hasAnySource ? false : true;
+  if (hasAnySource) ui.emptyStateOverlay.hidden = true;
 
-  if (ui.stageCanvas) ui.stageCanvas.hidden = show3D;
-  if (ui.stage3DCanvas) ui.stage3DCanvas.hidden = !show3D;
-  if (ui.orbitControlsBar) ui.orbitControlsBar.hidden = !show3D;
+  if (ui.stageCanvas) ui.stageCanvas.hidden = false;
 
   ui.stageTopBar.hidden = !hasAnySource;
   ui.sourceBadgeDot.classList.toggle('is-live', hasLiveSource);
@@ -1158,7 +1150,7 @@ function syncWorkspaceVisibility() {
   if (ui.overlayTogglesBar) ui.overlayTogglesBar.hidden = !hasAnySource;
   if (ui.telemetryStrip) ui.telemetryStrip.hidden = !hasAnySource;
   ui.playbackCard.hidden = !hasAnalyzeSource;
-  ui.drawingCard.hidden = !hasAnalyzeSource || show3D;
+  ui.drawingCard.hidden = !hasAnalyzeSource;
   ui.exportCard.hidden = !hasAnalyzeSource;
   ui.btnAutoScan.hidden = state.sourceType !== 'video';
 
@@ -1452,10 +1444,10 @@ function buildDemoSummary() {
   renderSessionSummary(summary);
 }
 
-function loadDemo(demoId, { openIn3D = false } = {}) {
+function loadDemo(demoId) {
   closeActiveSource({ keepTab: false });
-  switchTab(openIn3D ? 'studio3d' : 'analyze', { keepSource: true });
-  setViewMode(openIn3D ? '3d' : '2d');
+  switchTab('analyze', { keepSource: true });
+  setViewMode('2d');
 
   demo.load(demoId);
   const meta = demo.getMeta();
@@ -1673,7 +1665,7 @@ async function runFullAutoScan() {
 
 async function startLiveCamera(facingMode = 'environment') {
   closeActiveSource({ keepTab: false });
-  switchTab('live', { keepSource: true });
+  switchTab('analyze', { keepSource: true });
 
   const ok = await ensurePoseEngine();
   if (!ok) {
@@ -2005,9 +1997,9 @@ function renderFormGuides(sportId = activeGuideSport) {
     <article class="guide-sequence-card">
       <div class="guide-sequence-header">
         <div>
-          <span class="guide-kicker">STEP-BY-STEP VISUAL SEQUENCE</span>
-          <h3 class="guide-headline">${escapeHtml(guide.name)} Form: 4-Phase Breakdown</h3>
-          <p class="guide-subhead">Tap any phase or hit <strong>Play Sequence</strong> to watch how the body loads, coils, strikes, and recovers.</p>
+          <span class="guide-kicker">REAL-ATHLETE 4-PHASE SEQUENCE</span>
+          <h3 class="guide-headline">${escapeHtml(guide.name)} Form Breakdown</h3>
+          <p class="guide-subhead">Tap any phase or press <strong>Play Sequence</strong> to step through how a real athlete loads, coils, strikes, and recovers.</p>
         </div>
         <button type="button" class="guide-seq-play-btn" id="btnPlayGuideSequence">
           <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M4.2 2.8L13 8L4.2 13.2V2.8Z"/></svg>
@@ -2032,7 +2024,7 @@ function renderFormGuides(sportId = activeGuideSport) {
           .map(
             (ph, i) => `
             <button type="button" class="phase-visual-card${i === activeGuidePhaseIdx ? ' is-active' : ''}" data-guide-phase="${i}" aria-pressed="${i === activeGuidePhaseIdx}">
-              <div class="phase-svg-stage">${ph.svg}</div>
+              <div class="phase-photo-stage">${ph.mediaHtml || ''}</div>
               <div class="phase-card-meta">
                 <span class="phase-badge-num">Phase ${escapeHtml(ph.num)}</span>
                 <span class="phase-target-chip">${escapeHtml(ph.target)}</span>
@@ -2066,36 +2058,63 @@ function renderFormGuides(sportId = activeGuideSport) {
     </article>`
     : '';
 
-  const faultsHtml = faults.length
+  const checkpoints = Array.isArray(guide.checkpoints) ? guide.checkpoints : [];
+  const checkpointsHtml = checkpoints.length
     ? `
-    <h3 class="guide-section-title">Spot &amp; Fix Common Mistakes (${escapeHtml(guide.name)})</h3>
-    <div class="fault-compare-grid">
-      ${faults
+    <h3 class="guide-section-title">Key Checkpoints: Good Form vs. Common Fault</h3>
+    <div class="checkpoints-grid">
+      ${checkpoints
         .map(
-          (fc) => `
-          <article class="fault-compare-card">
-            <h4 class="fault-compare-title">${escapeHtml(fc.title)}</h4>
-            <div class="fault-pair">
-              <div class="fault-pane is-do">
-                <div class="fault-pane-label">✓ Do</div>
-                ${fc.doSvg}
-              </div>
-              <div class="fault-pane is-dont">
-                <div class="fault-pane-label">✕ Don't</div>
-                ${fc.dontSvg}
-              </div>
+          (cp) => `
+          <article class="checkpoint-card">
+            <h4 class="fault-compare-title">${escapeHtml(cp.title)}</h4>
+            <div class="checkpoint-row is-good">
+              <span class="cp-badge">✓ Good</span>
+              <p>${escapeHtml(cp.goodText)}</p>
             </div>
-            <p class="fault-fix-cue"><strong>Fix cue:</strong> ${escapeHtml(fc.fixCue)}</p>
+            <div class="checkpoint-row is-fault">
+              <span class="cp-badge">✕ Fault</span>
+              <p>${escapeHtml(cp.faultText)}</p>
+            </div>
+            <p class="fault-fix-cue">${escapeHtml(cp.fixCue)}</p>
           </article>`
         )
         .join('')}
     </div>`
     : '';
 
+  const table = guide.comparisonTable;
+  const tableHtml =
+    table && Array.isArray(table.headers) && Array.isArray(table.rows)
+      ? `
+    <article class="comparison-table-card">
+      <div class="comparison-table-header">
+        <h3 class="guide-section-title" style="margin:0;">Measured Athlete Comparison (${escapeHtml(guide.name)})</h3>
+        <span class="panel-subtitle">${escapeHtml(table.caption || '')}</span>
+      </div>
+      <div class="comparison-table-wrap">
+        <table class="comparison-table">
+          <thead>
+            <tr>${table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>
+          </thead>
+          <tbody>
+            ${table.rows
+              .map(
+                (row) => `<tr>${row.map((cell, ci) => `<td${ci === 0 ? ' class="is-athlete-name"' : ''}>${escapeHtml(cell)}</td>`).join('')}</tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    </article>`
+      : '';
+
   ui.guidesContent.innerHTML = `
     ${sequenceHtml}
 
-    ${faultsHtml}
+    ${checkpointsHtml}
+
+    ${tableHtml}
 
     <article class="guide-blueprint-card">
       <div>
@@ -2106,7 +2125,7 @@ function renderFormGuides(sportId = activeGuideSport) {
       <div class="guide-diagram-stage">${guide.diagramSvg}</div>
     </article>
 
-    <h3 class="guide-section-title">Pro Form Archetypes &amp; Comparisons (${escapeHtml(guide.name)})</h3>
+    <h3 class="guide-section-title">Individual Athlete Profiles (${escapeHtml(guide.name)})</h3>
     <div class="archetypes-grid">
       ${guide.archetypes
         .map(
@@ -2124,10 +2143,7 @@ function renderFormGuides(sportId = activeGuideSport) {
             <p class="archetype-copy"><strong>Best for:</strong> ${escapeHtml(p.bestFor)}</p>
             <p class="archetype-copy"><strong>Coaching cue:</strong> ${escapeHtml(p.cue)}</p>
             <div class="metric-drill-box"><strong>Drill:</strong> ${escapeHtml(p.drill)}</div>
-            <div class="archetype-actions-row">
-              <button type="button" class="action-btn btn-primary-soft archetype-demo-btn" data-launch-demo="${escapeHtml(p.demoId)}">Live Demo</button>
-              <button type="button" class="action-btn archetype-demo-btn" data-launch-demo-3d="${escapeHtml(p.demoId)}">3D Orbit</button>
-            </div>
+            <button type="button" class="action-btn btn-primary-soft archetype-demo-btn" data-launch-demo="${escapeHtml(p.demoId)}">Watch in Analyze</button>
           </article>`
         )
         .join('')}
@@ -2138,32 +2154,26 @@ function renderFormGuides(sportId = activeGuideSport) {
 /* ---------------- Tab & Overlay UI Helpers ---------------- */
 
 function switchTab(tab, { keepSource = false } = {}) {
-  if (tab !== 'guides') {
+  const validTab = ['analyze', 'studio3d', 'guides', 'sessions'].includes(tab) ? tab : 'analyze';
+  if (validTab !== 'guides') {
     stopGuideSequence();
   }
-  if (!keepSource && state.sourceType === 'live' && tab !== 'live') {
-    closeActiveSource({ keepTab: false });
+  if (validTab !== 'studio3d') {
+    studio3d?.stopAuto();
   }
-  state.tab = tab;
+  state.tab = validTab;
   document.querySelectorAll('.nav-tab').forEach((btn) => {
-    const active = btn.dataset.tab === tab;
+    const active = btn.dataset.tab === validTab;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', String(active));
   });
   updateNavThumb();
-  if (tab === 'studio3d') {
-    setViewMode('3d');
-    if (!keepSource && state.sourceType === 'none') {
-      const copy = SPORT_UI_COPY[state.sport] || SPORT_UI_COPY.cricket;
-      loadDemo(copy.demoPrimary.id, { openIn3D: true });
-      return;
-    }
-  } else if (tab === 'analyze' && !keepSource && state.viewMode === '3d') {
-    setViewMode('2d');
-  }
   syncWorkspaceVisibility();
-  if (tab === 'sessions') refreshSessionsUI();
-  if (tab === 'guides') renderFormGuides(userPickedGuideSport ? activeGuideSport : state.sport);
+  if (validTab === 'sessions') refreshSessionsUI();
+  if (validTab === 'guides') renderFormGuides(userPickedGuideSport ? activeGuideSport : state.sport);
+  if (validTab === 'studio3d' && studio3d && !userPickedStudioSport) {
+    studio3d.setSport(state.sport);
+  }
 }
 
 function syncOverlayButtons() {
@@ -2229,12 +2239,6 @@ function bindEvents() {
       if (phaseBtn) {
         stopGuideSequence();
         setActiveGuidePhase(Number(phaseBtn.dataset.guidePhase));
-        return;
-      }
-      const btn3d = e.target.closest('[data-launch-demo-3d]');
-      if (btn3d) {
-        const demoId3d = btn3d.getAttribute('data-launch-demo-3d');
-        loadDemo(demoId3d, { openIn3D: true });
         return;
       }
       const btn = e.target.closest('[data-launch-demo]');
@@ -2365,8 +2369,6 @@ function bindEvents() {
   });
 
   ui.btnLaunchLive.addEventListener('click', () => startLiveCamera('environment'));
-  ui.btnStartCamera.addEventListener('click', () => startLiveCamera('environment'));
-  ui.btnStartCameraFront.addEventListener('click', () => startLiveCamera('user'));
   ui.btnDemoPrimary.addEventListener('click', () => {
     const id = ui.btnDemoPrimary.dataset.demoId || 'bowling-demo';
     loadDemo(id);
