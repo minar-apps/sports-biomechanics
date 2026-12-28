@@ -113,6 +113,7 @@ const ui = {
   subModeSelect: $('subModeSelect'),
   handednessControl: $('handednessControl'),
   cameraAngleControl: $('cameraAngleControl'),
+  formatControl: $('formatControl'),
   cameraTipText: $('cameraTipText'),
 
   stageCard: $('stageCard'),
@@ -124,6 +125,7 @@ const ui = {
   sourceTitleText: $('sourceTitleText'),
   recordingIndicator: $('recordingIndicator'),
   recordingTimer: $('recordingTimer'),
+  btnResetSubjectLock: $('btnResetSubjectLock'),
   btnReplaceVideo: $('btnReplaceVideo'),
   btnExitSource: $('btnExitSource'),
 
@@ -185,6 +187,7 @@ const ui = {
   scoreRingProgress: $('scoreRingProgress'),
   scoreValue: $('scoreValue'),
   formStatusPill: $('formStatusPill'),
+  measurementModeBadge: $('measurementModeBadge'),
   phaseBadge: $('phaseBadge'),
   scoreSummaryLine: $('scoreSummaryLine'),
   telemetryStrip: $('telemetryStrip'),
@@ -198,6 +201,7 @@ const ui = {
   iccElbowValue: $('iccElbowValue'),
   iccElbowLimit: $('iccElbowLimit'),
 
+  btnClearFocus: $('btnClearFocus'),
   metricCounts: $('metricCounts'),
   metricsList: $('metricsList'),
 
@@ -240,7 +244,7 @@ const demo = new DemoPlayer();
 const store = new SessionStore();
 
 const state = {
-  tab: 'analyze', // 'analyze' | 'live' | 'sessions'
+  tab: 'analyze', // 'analyze' | 'live' | 'sessions' | 'guides'
   sourceType: 'none', // 'none' | 'video' | 'demo' | 'live'
   sourceTitle: '',
   videoUrl: null,
@@ -251,6 +255,7 @@ const state = {
   subMode: 'fast',
   handedness: 'right',
   cameraAngle: 'side',
+  aspectFormat: 'auto', // 'auto' | '9:16' | '16:9'
 
   overlays: {
     showSkeleton: true,
@@ -264,7 +269,9 @@ const state = {
 
   playbackRate: 1,
   lastLandmarks: null,
+  lastWorldLandmarks: null,
   lastAnalysis: null,
+  highlightedMetricId: null,
   history: [],
   scannedFrames: [],
   sessionSummary: null,
@@ -274,6 +281,8 @@ const state = {
   isScanning: false,
   scanAborted: false,
   recorder: null,
+  exportCanvas: null,
+  exportRenderer: null,
   recStartMs: 0,
   recTimerId: null,
   clipExportMode: false,
@@ -332,7 +341,7 @@ function showToast(message, type = 'info') {
     el.style.transition = 'opacity 0.22s ease';
     setTimeout(() => el.remove(), 230);
     activeToastTimer = null;
-  }, 2200);
+  }, 2400);
 }
 
 function setEngineStatus(kind, text) {
@@ -369,13 +378,52 @@ function getSubModeLabel() {
   return subObj ? subObj.label : state.subMode;
 }
 
-function getAnalysisOptions() {
+function getSourceDimensions() {
+  if (state.sourceType === 'demo') {
+    return { width: demoCanvas.width, height: demoCanvas.height };
+  }
+  if (state.sourceType === 'video' || state.sourceType === 'live') {
+    const w = ui.sourceVideo.videoWidth || 960;
+    const h = ui.sourceVideo.videoHeight || 540;
+    return { width: w, height: h };
+  }
+  return { width: 960, height: 540 };
+}
+
+function getResolvedExportFormat() {
+  if (state.aspectFormat === '9:16' || state.aspectFormat === '16:9') {
+    return state.aspectFormat;
+  }
+  if (state.sourceType === 'video' || state.sourceType === 'live') {
+    const { width, height } = getSourceDimensions();
+    if (height > width) return '9:16';
+  }
+  return '16:9';
+}
+
+function syncStageAspect() {
+  const fmt = getResolvedExportFormat();
+  ui.stageCard.classList.toggle('aspect-9-16', fmt === '9:16');
+  ui.stageCard.classList.toggle('aspect-16-9', fmt !== '9:16');
+  if (ui.formatControl) {
+    ui.formatControl.querySelectorAll('[data-format]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.format === state.aspectFormat);
+    });
+  }
+  renderCurrentFrame();
+}
+
+function getAnalysisOptions(worldLandmarks = state.lastWorldLandmarks) {
+  const { width, height } = getSourceDimensions();
+  const aspectRatio = width > 0 && height > 0 ? width / height : 16 / 9;
   return {
     sport: state.sport,
     mode: state.mode,
     subMode: state.subMode,
     handedness: state.handedness,
     cameraAngle: state.cameraAngle,
+    aspectRatio,
+    worldLandmarks: worldLandmarks || null,
     history: state.history,
   };
 }
@@ -384,6 +432,15 @@ function resetTrailsAndHistory() {
   state.trails = { wrist: [], head: [] };
   state.history = [];
   poseEngine.resetSmoother();
+}
+
+function syncSubjectLockUI() {
+  if (!ui.btnResetSubjectLock) return;
+  const locked =
+    (state.sourceType === 'video' || state.sourceType === 'live') &&
+    typeof poseEngine.isSubjectLocked === 'function' &&
+    poseEngine.isSubjectLocked();
+  ui.btnResetSubjectLock.hidden = !locked;
 }
 
 function pushTrailPoint(landmarks) {
@@ -469,9 +526,22 @@ function buildHudBanner() {
   };
 }
 
+function getLockedCentroid() {
+  if (
+    (state.sourceType !== 'video' && state.sourceType !== 'live') ||
+    typeof poseEngine.isSubjectLocked !== 'function' ||
+    !poseEngine.isSubjectLocked()
+  ) {
+    return null;
+  }
+  return poseEngine.getTrackedCentroid ? poseEngine.getTrackedCentroid() : null;
+}
+
 function renderCurrentFrame() {
   const { source, width, height } = getActiveSource();
-  renderer.render({
+  const fitMode = state.aspectFormat === 'auto' ? 'contain' : 'cover';
+  const lockedCentroid = getLockedCentroid();
+  const renderPayload = {
     source,
     sourceWidth: width,
     sourceHeight: height,
@@ -487,18 +557,38 @@ function renderCurrentFrame() {
       mode: state.mode,
       handedness: state.handedness,
       drawSource: true,
+      fitMode,
+      highlightMetricId: state.highlightedMetricId,
+      subjectLocked: Boolean(lockedCentroid),
+      lockedCentroid,
       hudBanner: buildHudBanner(),
     },
-  });
+  };
+
+  renderer.render(renderPayload);
+
+  // Mirror onto the strict 9:16 or 16:9 offscreen recording canvas when recording
+  if (state.recorder && state.exportRenderer) {
+    state.exportRenderer.render(renderPayload);
+  }
 }
 
-function analyzeAndApply(landmarks, timestampSec = 0, { updatePanelNow = false } = {}) {
+function analyzeAndApply(
+  landmarks,
+  timestampSec = 0,
+  { updatePanelNow = false, worldLandmarks = null } = {}
+) {
   state.lastLandmarks = landmarks || null;
+  state.lastWorldLandmarks = worldLandmarks || null;
+
   if (landmarks && landmarks.length > 0) {
     pushTrailPoint(landmarks);
-    const analysis = getActiveSport().analyzeFrame(landmarks, getAnalysisOptions());
+    const analysis = getActiveSport().analyzeFrame(
+      landmarks,
+      getAnalysisOptions(worldLandmarks)
+    );
     state.lastAnalysis = analysis;
-    state.history.push({ time: timestampSec, landmarks, analysis });
+    state.history.push({ time: timestampSec, landmarks, worldLandmarks, analysis });
     if (state.history.length > 120) state.history.shift();
   } else {
     state.lastAnalysis = null;
@@ -588,12 +678,17 @@ function renderCoachingPanel(analysis) {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const neutralAccent = isDark ? '#5CE1C6' : '#0F9D8A';
 
+  if (ui.btnClearFocus) {
+    ui.btnClearFocus.hidden = !state.highlightedMetricId;
+  }
+
   if (!analysis) {
     pulseRoll(ui.scoreValue, '—');
     ui.scoreRingProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
     ui.scoreRingProgress.style.stroke = neutralAccent;
     ui.formStatusPill.className = 'form-status-pill status-neutral';
     ui.formStatusPill.textContent = state.sourceType === 'none' ? 'Ready' : 'No Player Seen';
+    if (ui.measurementModeBadge) ui.measurementModeBadge.hidden = true;
     pulseRoll(ui.phaseBadge, state.sourceType === 'none' ? 'Waiting for clip' : 'Step into frame');
     ui.scoreSummaryLine.textContent =
       state.sourceType === 'none'
@@ -623,6 +718,17 @@ function renderCoachingPanel(analysis) {
   ui.formStatusPill.className = `form-status-pill status-${status}`;
   ui.formStatusPill.textContent =
     status === 'good' ? 'Good Form' : status === 'watch' ? 'Needs Tweak' : 'Fix Priority';
+
+  if (ui.measurementModeBadge) {
+    const mode3D = analysis.measurementMode === '3D';
+    ui.measurementModeBadge.hidden = false;
+    ui.measurementModeBadge.textContent = mode3D ? '3D Pose' : '2D Scaled';
+    ui.measurementModeBadge.classList.toggle('is-3d', mode3D);
+    ui.measurementModeBadge.title = mode3D
+      ? 'Angles measured from 3D metric world landmarks'
+      : 'Angles measured from aspect-ratio-corrected 2D landmarks';
+  }
+
   pulseRoll(ui.phaseBadge, analysis.phase || 'Tracking');
   updateTelemetryStrip(analysis, ringColor);
 
@@ -635,7 +741,7 @@ function renderCoachingPanel(analysis) {
   if (counts.fix > 0) {
     const topIssue = metrics.find((m) => m.status === 'fix');
     ui.scoreSummaryLine.textContent = topIssue
-      ? `Priority focus: ${topIssue.name} (${topIssue.displayValue}).`
+      ? `Priority focus: ${topIssue.name} (${topIssue.displayValue}). Tap any metric below to spotlight it on video.`
       : `${counts.fix} priority fix spotted.`;
   } else if (counts.watch > 0) {
     const topWatch = metrics.find((m) => m.status === 'watch');
@@ -646,30 +752,40 @@ function renderCoachingPanel(analysis) {
     ui.scoreSummaryLine.textContent = 'All tracked joints are inside the ideal biomechanics range.';
   }
 
-  // Sport-specific telemetry highlight banner
+  // Sport-specific telemetry highlight banner (phase-gated!)
   if (state.sport === 'basketball' && state.mode === 'shooting') {
-    const rel =
-      analysis.telemetry?.releaseAngleDeg ??
-      state.sessionSummary?.peakReleaseAngleDeg ??
-      metrics.find((m) => m.id === 'release_angle')?.value ??
-      null;
-    const arc =
-      analysis.telemetry?.projectedArcDeg ??
-      state.sessionSummary?.peakProjectedArcDeg ??
-      metrics.find((m) => m.id === 'shot_arc')?.value ??
-      null;
+    const isReleasePhase =
+      analysis.phase === 'Release' || analysis.phase === 'Follow-Through';
+    const hasSessionPeak =
+      typeof state.sessionSummary?.peakReleaseAngleDeg === 'number' &&
+      typeof state.sessionSummary?.peakProjectedArcDeg === 'number';
+    const rel = isReleasePhase
+      ? analysis.telemetry?.releaseAngleDeg ?? metrics.find((m) => m.id === 'release_angle')?.value ?? null
+      : hasSessionPeak
+      ? state.sessionSummary.peakReleaseAngleDeg
+      : null;
+    const arc = isReleasePhase
+      ? analysis.telemetry?.projectedArcDeg ?? metrics.find((m) => m.id === 'shot_arc')?.value ?? null
+      : hasSessionPeak
+      ? state.sessionSummary.peakProjectedArcDeg
+      : null;
 
     if (typeof rel === 'number' && Number.isFinite(rel) && typeof arc === 'number' && Number.isFinite(arc)) {
       const arcStatus = arc >= 44 && arc <= 53 ? 'good' : arc >= 40 && arc <= 57 ? 'watch' : 'fix';
       ui.iccElbowBanner.hidden = false;
       ui.iccElbowBanner.className = `icc-elbow-banner is-${arcStatus}`;
-      ui.iccElbowTag.textContent = 'Shot Arc Telemetry';
+      ui.iccElbowTag.textContent = isReleasePhase ? 'Shot Arc Telemetry (Live Release)' : 'Shot Arc Telemetry (Clip Peak)';
       ui.iccElbowTitle.textContent = 'Release → Projected Rim Arc';
       pulseRoll(ui.iccElbowValue, `${Math.round(rel)}° → ${Math.round(arc)}°`);
       ui.iccElbowLimit.textContent =
         arc >= 44 && arc <= 53 ? 'Ideal entry: 44°–53°' : arc < 44 ? 'Flat arc (ideal 44°–53°)' : 'Steep arc (ideal 44°–53°)';
     } else {
-      ui.iccElbowBanner.hidden = true;
+      ui.iccElbowBanner.hidden = false;
+      ui.iccElbowBanner.className = 'icc-elbow-banner';
+      ui.iccElbowTag.textContent = 'Shot Arc Telemetry';
+      ui.iccElbowTitle.textContent = 'Measured at Release Phase';
+      pulseRoll(ui.iccElbowValue, '—');
+      ui.iccElbowLimit.textContent = `Current phase: ${analysis.phase || 'Loading'}`;
     }
   } else if (state.sport === 'volleyball' && state.mode === 'spike') {
     const drawEl = analysis.telemetry?.drawElbowDeg ?? state.sessionSummary?.minDrawElbowDeg ?? null;
@@ -700,12 +816,13 @@ function renderCoachingPanel(analysis) {
     } else {
       ui.iccElbowBanner.hidden = true;
     }
-  } else {
+  } else if (state.sport === 'cricket' && state.mode === 'bowling') {
     const elbowMetric = metrics.find((m) => m.id === 'bowling_elbow');
-    const deltaDeg =
-      state.sessionSummary?.elbowExtensionDeltaDeg ??
-      (typeof elbowMetric?.elbowFlexDelta === 'number' ? elbowMetric.elbowFlexDelta : null);
-    if (state.sport === 'cricket' && state.mode === 'bowling' && typeof deltaDeg === 'number' && Number.isFinite(deltaDeg)) {
+    const summaryDelta = state.sessionSummary ? state.sessionSummary.elbowExtensionDeltaDeg : undefined;
+    const liveDelta = typeof elbowMetric?.elbowFlexDelta === 'number' ? elbowMetric.elbowFlexDelta : null;
+    const deltaDeg = summaryDelta !== undefined ? summaryDelta : liveDelta;
+
+    if (typeof deltaDeg === 'number' && Number.isFinite(deltaDeg)) {
       const iccStatus = deltaDeg <= 15 ? 'good' : deltaDeg <= 20 ? 'watch' : 'fix';
       ui.iccElbowBanner.hidden = false;
       ui.iccElbowBanner.className = `icc-elbow-banner is-${iccStatus}`;
@@ -713,9 +830,18 @@ function renderCoachingPanel(analysis) {
       ui.iccElbowTitle.textContent = 'Arm Straightening (Flex → Release)';
       pulseRoll(ui.iccElbowValue, `${deltaDeg.toFixed(1)}°`);
       ui.iccElbowLimit.textContent = deltaDeg <= 15 ? 'Within 15° ICC limit' : 'Exceeds 15° ICC limit';
+    } else if (state.sessionSummary && summaryDelta === null) {
+      ui.iccElbowBanner.hidden = false;
+      ui.iccElbowBanner.className = 'icc-elbow-banner';
+      ui.iccElbowTag.textContent = 'ICC Elbow Rule';
+      ui.iccElbowTitle.textContent = 'Arm Straightening (Flex → Release)';
+      pulseRoll(ui.iccElbowValue, '—');
+      ui.iccElbowLimit.textContent = 'Need ≥3 delivery-arc frames (use 60+ fps side-on)';
     } else {
       ui.iccElbowBanner.hidden = true;
     }
+  } else {
+    ui.iccElbowBanner.hidden = true;
   }
 
   // Status chips
@@ -725,21 +851,19 @@ function renderCoachingPanel(analysis) {
   if (counts.good) chipHtml.push(`<span class="count-chip is-good">${counts.good} Good</span>`);
   ui.metricCounts.innerHTML = chipHtml.join('');
 
-  // Sort fix -> watch -> good -> na
-  const rank = { fix: 0, watch: 1, good: 2, na: 3 };
-  metrics.sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
-
+  // Keep metrics in STABLE anatomical order (no jumpy re-sorting every 120ms!)
   ui.metricsList.innerHTML = metrics
     .map((m, idx) => {
       const autoOpen = m.status === 'fix' || m.status === 'watch';
       const isOpen = state.openMetricIds.has(m.id) || (autoOpen && !state.openMetricIds.has(`closed:${m.id}`));
+      const isFocused = state.highlightedMetricId === m.id;
       return `
-        <div class="metric-item status-${escapeHtml(m.status || 'na')}${isOpen ? ' is-open' : ''}" style="--i:${idx}" data-metric-id="${escapeHtml(m.id)}">
+        <div class="metric-item status-${escapeHtml(m.status || 'na')}${isOpen ? ' is-open' : ''}${isFocused ? ' is-focused' : ''}" style="--i:${idx}" data-metric-id="${escapeHtml(m.id)}">
           <button type="button" class="metric-header-btn" data-toggle-metric="${escapeHtml(m.id)}" aria-expanded="${isOpen}">
             <div class="metric-left">
               <span class="metric-dot"></span>
               <div class="metric-name-wrap">
-                <span class="metric-name">${escapeHtml(m.name)}</span>
+                <span class="metric-name">${escapeHtml(m.name)}${isFocused ? ' <span class="metric-focus-chip">Spotlight</span>' : ''}</span>
                 <span class="metric-target">Target: ${escapeHtml(m.targetText || '—')}</span>
               </div>
             </div>
@@ -773,7 +897,6 @@ function renderSessionSummary(summary) {
   ui.summaryCard.hidden = false;
   ui.summaryMetaText.textContent = `${summary.frameCount || 0} frames analyzed · Avg Score ${Math.round(summary.overallScore ?? 0)}/100`;
 
-  // Key moment jump chips & timeline marker dots
   const keyFrames = Array.isArray(summary.keyFrames) ? summary.keyFrames : [];
   if (keyFrames.length > 0) {
     ui.keyMomentsBlock.hidden = false;
@@ -805,14 +928,13 @@ function renderSessionSummary(summary) {
     ui.timelineMarkerLegend.hidden = true;
   }
 
-  // Top Priority Fixes
   const fixes = Array.isArray(summary.topFixes) ? summary.topFixes : [];
   if (fixes.length > 0) {
     ui.topFixesBlock.hidden = false;
     ui.topFixesList.innerHTML = fixes
       .map(
         (f) => `
-          <li>
+          <li data-focus-metric="${escapeHtml(f.id || '')}">
             <span class="summary-item-title">${escapeHtml(f.name)} (${escapeHtml(f.worstValue ?? '')}) · Target ${escapeHtml(f.targetText ?? '')}</span>
             <span class="summary-item-detail">${escapeHtml(f.fix || f.summary || '')}</span>
           </li>
@@ -823,7 +945,6 @@ function renderSessionSummary(summary) {
     ui.topFixesBlock.hidden = true;
   }
 
-  // Strengths
   const strengths = Array.isArray(summary.strengths) ? summary.strengths : [];
   if (strengths.length > 0) {
     ui.strengthsBlock.hidden = false;
@@ -902,12 +1023,12 @@ function startLoop() {
           stopActiveRecording();
         }
       }
-      analyzeAndApply(frame.landmarks, frame.time);
+      analyzeAndApply(frame.landmarks, frame.time, { worldLandmarks: null });
       updateTimelineUI();
     } else if (state.sourceType === 'live') {
       if (camera.isActive() && poseEngine.isReady()) {
         const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: true });
-        analyzeAndApply(res.landmarks, nowMs / 1000);
+        analyzeAndApply(res.landmarks, nowMs / 1000, { worldLandmarks: res.worldLandmarks });
       } else {
         renderCurrentFrame();
       }
@@ -916,10 +1037,10 @@ function startLoop() {
         const t = ui.sourceVideo.currentTime;
         const cached = findCachedScannedFrame(t);
         if (cached) {
-          analyzeAndApply(cached.landmarks, t);
+          analyzeAndApply(cached.landmarks, t, { worldLandmarks: cached.worldLandmarks || null });
         } else if (poseEngine.isReady()) {
           const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: true });
-          analyzeAndApply(res.landmarks, t);
+          analyzeAndApply(res.landmarks, t, { worldLandmarks: res.worldLandmarks });
         } else {
           renderCurrentFrame();
         }
@@ -967,6 +1088,7 @@ function syncWorkspaceVisibility() {
   ui.sourceBadgeDot.classList.toggle('is-live', hasLiveSource);
   ui.btnReplaceVideo.hidden = state.sourceType !== 'video';
   ui.btnExitSource.hidden = !(hasAnalyzeSource || hasLiveSource);
+  syncSubjectLockUI();
 
   ui.liveControlsBar.hidden = !hasLiveSource;
   ui.playbackCard.hidden = !hasAnalyzeSource;
@@ -997,13 +1119,18 @@ function closeActiveSource({ keepTab = true } = {}) {
   state.sourceType = 'none';
   state.sourceTitle = '';
   state.lastLandmarks = null;
+  state.lastWorldLandmarks = null;
   state.lastAnalysis = null;
+  state.highlightedMetricId = null;
   state.scannedFrames = [];
+  if (typeof poseEngine.resetSubjectLock === 'function') {
+    poseEngine.resetSubjectLock();
+  }
   resetTrailsAndHistory();
   drawing.clear();
   renderSessionSummary(null);
   renderCoachingPanel(null);
-  renderCurrentFrame();
+  syncStageAspect();
   if (keepTab) syncWorkspaceVisibility();
 }
 
@@ -1069,6 +1196,7 @@ function switchSport(sportId, { closeDemo = true } = {}) {
     closeActiveSource({ keepTab: true });
   }
   state.sport = next;
+  state.highlightedMetricId = null;
   const sport = getActiveSport(next);
   if (!sport.modes.some((m) => m.id === state.mode)) {
     state.mode = sport.modes[0].id;
@@ -1111,25 +1239,42 @@ function syncConfigButtons() {
   ui.cameraAngleControl.querySelectorAll('[data-angle]').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.angle === state.cameraAngle);
   });
+  if (ui.formatControl) {
+    ui.formatControl.querySelectorAll('[data-format]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.format === state.aspectFormat);
+    });
+  }
   updateSubModeOptions();
   updateCameraTip();
 }
 
 function reanalyzeCurrentFrame() {
   if (state.lastLandmarks) {
-    analyzeAndApply(state.lastLandmarks, getCurrentTime(), { updatePanelNow: true });
+    analyzeAndApply(state.lastLandmarks, getCurrentTime(), {
+      updatePanelNow: true,
+      worldLandmarks: state.lastWorldLandmarks,
+    });
     if (state.sourceType === 'demo') {
       buildDemoSummary();
     } else if (state.scannedFrames.length > 0) {
       const sport = getActiveSport();
-      const opts = getAnalysisOptions();
-      const recalculated = state.scannedFrames.map((f) => ({
-        time: f.time,
-        landmarks: f.landmarks,
-        analysis: sport.analyzeFrame(f.landmarks, opts),
-      }));
+      const baseOpts = getAnalysisOptions();
+      const recalculated = [];
+      for (const f of state.scannedFrames) {
+        const analysis = sport.analyzeFrame(f.landmarks, {
+          ...baseOpts,
+          worldLandmarks: f.worldLandmarks || null,
+          history: recalculated,
+        });
+        recalculated.push({
+          time: f.time,
+          landmarks: f.landmarks,
+          worldLandmarks: f.worldLandmarks || null,
+          analysis,
+        });
+      }
       state.scannedFrames = recalculated;
-      renderSessionSummary(sport.summarizeSession(recalculated, opts));
+      renderSessionSummary(sport.summarizeSession(recalculated, baseOpts));
     }
   } else {
     renderCurrentFrame();
@@ -1145,14 +1290,14 @@ function buildDemoSummary() {
   demo.pause();
 
   const sport = getActiveSport();
-  const opts = getAnalysisOptions();
+  const opts = getAnalysisOptions(null);
   const records = [];
   const step = 1 / 20;
   for (let t = 0; t <= meta.duration; t += step) {
     demo.seek(t);
     const lm = demo.getCurrentLandmarks();
     const analysis = sport.analyzeFrame(lm, { ...opts, history: records });
-    records.push({ time: Number(t.toFixed(2)), landmarks: lm, analysis });
+    records.push({ time: Number(t.toFixed(2)), landmarks: lm, worldLandmarks: null, analysis });
   }
 
   demo.seek(savedTime);
@@ -1183,6 +1328,7 @@ function loadDemo(demoId) {
 
   demo.setPlaybackRate(state.playbackRate);
   demo.seek(0);
+  syncStageAspect();
   buildDemoSummary();
   demo.play();
   syncWorkspaceVisibility();
@@ -1190,9 +1336,9 @@ function loadDemo(demoId) {
   updateTimelineUI();
 
   const lm = demo.getCurrentLandmarks();
-  analyzeAndApply(lm, 0, { updatePanelNow: true });
+  analyzeAndApply(lm, 0, { updatePanelNow: true, worldLandmarks: null });
   startLoop();
-  showToast(`Loaded ${meta.title} — tap key moments to inspect fixes!`, 'success');
+  showToast(`Loaded ${meta.title} — tap any metric to spotlight joints!`, 'success');
 }
 
 /* ---------------- Video Upload & Auto-Scan ---------------- */
@@ -1232,12 +1378,16 @@ async function loadVideoFile(file) {
 
   if (state.sourceType !== 'video') return;
 
+  // Auto-adapt stage strictly to 9:16 or 16:9 based on loaded video dimensions
+  syncStageAspect();
+
   await ensurePoseEngine();
   await seekVideoTo(0);
   updatePlayPauseUI();
   updateTimelineUI();
   startLoop();
-  showToast('Video ready — press Play, step frame-by-frame, or run Full Auto-Scan.', 'success');
+  const fmt = getResolvedExportFormat();
+  showToast(`Video ready (${fmt}) — tap athlete to lock tracking or run Full Auto-Scan.`, 'success');
 }
 
 function seekVideoTo(timeSec) {
@@ -1248,7 +1398,7 @@ function seekVideoTo(timeSec) {
     if (state.sourceType === 'demo') {
       demo.seek(clamped);
       const lm = demo.getCurrentLandmarks();
-      analyzeAndApply(lm, clamped, { updatePanelNow: true });
+      analyzeAndApply(lm, clamped, { updatePanelNow: true, worldLandmarks: null });
       updateTimelineUI();
       resolve();
       return;
@@ -1263,10 +1413,16 @@ function seekVideoTo(timeSec) {
       ui.sourceVideo.removeEventListener('seeked', onSeeked);
       const cached = findCachedScannedFrame(clamped);
       if (cached) {
-        analyzeAndApply(cached.landmarks, clamped, { updatePanelNow: true });
+        analyzeAndApply(cached.landmarks, clamped, {
+          updatePanelNow: true,
+          worldLandmarks: cached.worldLandmarks || null,
+        });
       } else if (poseEngine.isReady()) {
         const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: false });
-        analyzeAndApply(res.landmarks, clamped, { updatePanelNow: true });
+        analyzeAndApply(res.landmarks, clamped, {
+          updatePanelNow: true,
+          worldLandmarks: res.worldLandmarks,
+        });
       } else {
         renderCurrentFrame();
       }
@@ -1305,9 +1461,9 @@ async function runFullAutoScan() {
   ui.scanFillBar.style.width = '0%';
   ui.scanPctText.textContent = '0%';
 
-  // Sample ~12–15 fps capped at ~150 frames for fast mobile scanning
-  const maxSamples = 150;
-  const step = Math.max(1 / 15, dur / maxSamples);
+  // Sample ~15–20 fps capped at 240 frames so rapid releases & spikes aren't missed
+  const maxSamples = 240;
+  const step = Math.max(1 / 20, dur / maxSamples);
   const totalSteps = Math.max(1, Math.ceil(dur / step));
   let idx = 0;
 
@@ -1317,11 +1473,17 @@ async function runFullAutoScan() {
         const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: true });
         if (res.landmarks) {
           const analysis = getActiveSport().analyzeFrame(res.landmarks, {
-            ...getAnalysisOptions(),
+            ...getAnalysisOptions(res.worldLandmarks),
             history: state.scannedFrames,
           });
-          state.scannedFrames.push({ time: Number(t.toFixed(2)), landmarks: res.landmarks, analysis });
+          state.scannedFrames.push({
+            time: Number(t.toFixed(2)),
+            landmarks: res.landmarks,
+            worldLandmarks: res.worldLandmarks || null,
+            analysis,
+          });
           state.lastLandmarks = res.landmarks;
+          state.lastWorldLandmarks = res.worldLandmarks || null;
           state.lastAnalysis = analysis;
         }
         renderCurrentFrame();
@@ -1374,6 +1536,7 @@ async function startLiveCamera(facingMode = 'environment') {
     state.sourceType = 'live';
     state.overlays.mirror = facingMode === 'user';
     syncOverlayButtons();
+    syncStageAspect();
     syncWorkspaceVisibility();
     startLoop();
     showToast('Live camera started — step fully into frame.', 'success');
@@ -1384,12 +1547,24 @@ async function startLiveCamera(facingMode = 'environment') {
   }
 }
 
-/* ---------------- Recording & Export ---------------- */
+/* ---------------- Recording & Export (Strict 9:16 or 16:9) ---------------- */
 
 function startRecording({ autoStopOnEnd = false } = {}) {
   if (state.recorder) return;
   try {
-    state.recorder = ClipExporter.startCanvasRecording(ui.stageCanvas);
+    const exportFormat = getResolvedExportFormat();
+    const { canvas: expCanvas } = ClipExporter.createExportCanvas(exportFormat);
+    state.exportCanvas = expCanvas;
+    state.exportRenderer = new OverlayRenderer(expCanvas, { isOffscreen: true });
+
+    // Draw initial frame before starting captureStream
+    renderCurrentFrame();
+
+    state.recorder = ClipExporter.startCanvasRecording(expCanvas, {
+      fps: 30,
+      sport: state.sport,
+      exportFormat,
+    });
     state.clipExportMode = autoStopOnEnd;
     state.recStartMs = Date.now();
     ui.recordingIndicator.hidden = false;
@@ -1415,8 +1590,10 @@ function startRecording({ autoStopOnEnd = false } = {}) {
         updatePlayPauseUI();
       }
     }
-    showToast('Recording annotated clip with stick lines…');
+    showToast(`Recording ${exportFormat} annotated clip with stick lines…`);
   } catch (err) {
+    state.exportCanvas = null;
+    state.exportRenderer = null;
     showToast(err.message || 'Recording is not supported in this browser.', 'error');
   }
 }
@@ -1425,6 +1602,8 @@ async function stopActiveRecording() {
   if (!state.recorder) return;
   const active = state.recorder;
   state.recorder = null;
+  state.exportCanvas = null;
+  state.exportRenderer = null;
   state.clipExportMode = false;
 
   if (state.recTimerId) {
@@ -1439,8 +1618,12 @@ async function stopActiveRecording() {
 
   try {
     const { blob, filename } = await active.stop();
-    await ClipExporter.shareOrDownload(blob, filename, 'FormLab Annotated Clip');
-    showToast(`Saved clip (${filename})`, 'success');
+    await ClipExporter.shareOrDownload(
+      blob,
+      filename,
+      `FormLab ${getSportName()} Annotated Clip`
+    );
+    showToast(`Saved ${active.exportFormat} clip (${filename})`, 'success');
   } catch (err) {
     showToast(err.message || 'Could not save recorded clip.', 'error');
   }
@@ -1452,19 +1635,24 @@ function handleSaveSnapshot() {
     return;
   }
   renderCurrentFrame();
+  const exportFormat = getResolvedExportFormat();
   const analysisPayload = state.lastAnalysis
     ? { ...state.lastAnalysis, score: state.lastAnalysis.overallScore }
     : null;
   const result = ClipExporter.exportSnapshotPNG(ui.stageCanvas, analysisPayload, {
-    title: 'FormLab Cricket Biomechanics',
+    sport: state.sport,
+    sportName: getSportName(),
+    title: `FormLab ${getSportName()} Biomechanics`,
     mode: state.mode,
     subMode: getSubModeLabel(),
     phase: state.lastAnalysis?.phase || '',
     score: state.lastAnalysis?.overallScore,
     overallStatus: state.lastAnalysis?.overallStatus,
+    exportFormat,
+    fitMode: state.aspectFormat === 'auto' ? 'contain' : 'cover',
     autoDownload: true,
   });
-  showToast(`Snapshot saved (${result.filename})`, 'success');
+  showToast(`Saved ${result.format} snapshot (${result.filename})`, 'success');
 }
 
 /* ---------------- Saved Sessions ---------------- */
@@ -1727,11 +1915,12 @@ function bindEvents() {
     });
   });
 
-  // Cricket configuration controls
+  // Configuration controls
   ui.modeControl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-mode]');
     if (!btn) return;
     state.mode = btn.dataset.mode;
+    state.highlightedMetricId = null;
     syncConfigButtons();
     reanalyzeCurrentFrame();
   });
@@ -1756,6 +1945,42 @@ function bindEvents() {
     syncConfigButtons();
     reanalyzeCurrentFrame();
   });
+
+  // Strict 9:16 / 16:9 / Auto Format control
+  if (ui.formatControl) {
+    ui.formatControl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-format]');
+      if (!btn) return;
+      state.aspectFormat = btn.dataset.format;
+      syncStageAspect();
+      const fmt = getResolvedExportFormat();
+      showToast(`Stage & export format: ${state.aspectFormat === 'auto' ? `Auto (${fmt})` : fmt}`);
+    });
+  }
+
+  // Tap on stage canvas when cursor tool is active to lock athlete tracking
+  ui.stageCanvas.addEventListener('click', (e) => {
+    if (drawing.tool !== 'none') return;
+    if (state.sourceType !== 'video' && state.sourceType !== 'live') return;
+    if (typeof poseEngine.lockSubjectAt !== 'function') return;
+
+    const pt = renderer.screenToNormalized(e.clientX, e.clientY);
+    poseEngine.lockSubjectAt(pt.x, pt.y);
+    syncSubjectLockUI();
+    renderCurrentFrame();
+    showToast('Athlete locked — tracking stays on this player', 'success');
+  });
+
+  if (ui.btnResetSubjectLock) {
+    ui.btnResetSubjectLock.addEventListener('click', () => {
+      if (typeof poseEngine.resetSubjectLock === 'function') {
+        poseEngine.resetSubjectLock();
+      }
+      syncSubjectLockUI();
+      renderCurrentFrame();
+      showToast('Athlete lock cleared — auto-tracking primary player');
+    });
+  }
 
   // Empty state & Live start buttons
   ui.btnUploadVideo.addEventListener('click', () => ui.videoFileInput.click());
@@ -1786,6 +2011,7 @@ function bindEvents() {
       await camera.flip(ui.sourceVideo);
       state.overlays.mirror = camera.getFacingMode() === 'user';
       syncOverlayButtons();
+      syncStageAspect();
       syncWorkspaceVisibility();
     } catch (err) {
       showToast('Could not flip camera on this device.', 'error');
@@ -1836,7 +2062,10 @@ function bindEvents() {
       demo.pause();
       demo.stepFrame(-1);
       updatePlayPauseUI();
-      analyzeAndApply(demo.getCurrentLandmarks(), demo.currentTime, { updatePanelNow: true });
+      analyzeAndApply(demo.getCurrentLandmarks(), demo.currentTime, {
+        updatePanelNow: true,
+        worldLandmarks: null,
+      });
       updateTimelineUI();
     } else if (state.sourceType === 'video') {
       ui.sourceVideo.pause();
@@ -1850,7 +2079,10 @@ function bindEvents() {
       demo.pause();
       demo.stepFrame(1);
       updatePlayPauseUI();
-      analyzeAndApply(demo.getCurrentLandmarks(), demo.currentTime, { updatePanelNow: true });
+      analyzeAndApply(demo.getCurrentLandmarks(), demo.currentTime, {
+        updatePanelNow: true,
+        worldLandmarks: null,
+      });
       updateTimelineUI();
     } else if (state.sourceType === 'video') {
       ui.sourceVideo.pause();
@@ -1995,7 +2227,7 @@ function bindEvents() {
     showToast('Session saved privately to this device!', 'success');
   });
 
-  // Expand/collapse metric cards
+  // Expand/collapse metric cards AND toggle Spotlight/Focus Fix mode
   ui.metricsList.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-toggle-metric]');
     if (!btn) return;
@@ -2014,7 +2246,32 @@ function bindEvents() {
       state.openMetricIds.delete(id);
       state.openMetricIds.add(`closed:${id}`);
     }
+
+    // Toggle Spotlight focus on skeleton
+    state.highlightedMetricId = state.highlightedMetricId === id ? null : id;
+    renderCoachingPanel(state.lastAnalysis);
+    renderCurrentFrame();
   });
+
+  if (ui.btnClearFocus) {
+    ui.btnClearFocus.addEventListener('click', () => {
+      state.highlightedMetricId = null;
+      renderCoachingPanel(state.lastAnalysis);
+      renderCurrentFrame();
+    });
+  }
+
+  // Click on Top Priority Fixes item to spotlight that metric
+  if (ui.topFixesList) {
+    ui.topFixesList.addEventListener('click', (e) => {
+      const li = e.target.closest('[data-focus-metric]');
+      const id = li?.dataset.focusMetric;
+      if (!id) return;
+      state.highlightedMetricId = state.highlightedMetricId === id ? null : id;
+      renderCoachingPanel(state.lastAnalysis);
+      renderCurrentFrame();
+    });
+  }
 
   // Copy full report
   ui.btnCopyReport.addEventListener('click', () => {
@@ -2093,6 +2350,7 @@ async function init() {
   syncSportCopy();
   syncConfigButtons();
   syncOverlayButtons();
+  syncStageAspect();
   syncWorkspaceVisibility();
   bindEvents();
   registerServiceWorker();

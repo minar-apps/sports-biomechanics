@@ -2516,9 +2516,18 @@ button:disabled {
   }
 
   .stage-card {
-    aspect-ratio: 4 / 3;
-    min-height: 280px;
+    min-height: 240px;
     border-radius: 16px;
+  }
+
+  .stage-card.aspect-16-9 {
+    aspect-ratio: 16 / 9;
+  }
+
+  .stage-card.aspect-9-16 {
+    aspect-ratio: 9 / 16;
+    max-width: 100%;
+    max-height: 76vh;
   }
 
   .stage-card.is-idle {
@@ -2853,4 +2862,108 @@ button:disabled {
     padding: 0 9px;
     font-size: 11.5px;
   }
+}
+
+/* ---- Strict 9:16 & 16:9 Stage Ratios ---- */
+.stage-card.aspect-16-9 {
+  aspect-ratio: 16 / 9;
+}
+
+.stage-card.aspect-9-16 {
+  aspect-ratio: 9 / 16;
+  max-height: 76vh;
+  max-width: 440px;
+  margin-inline: auto;
+}
+
+.stage-card.aspect-9-16.is-idle {
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+/* ---- Subject Lock Button & 3D Accuracy Badge ---- */
+.stage-mini-btn.is-locked {
+  border-color: rgba(92, 225, 198, 0.55);
+  color: #5CE1C6;
+  background: rgba(12, 28, 26, 0.82);
+}
+
+.accuracy-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.accuracy-badge.is-3d {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+/* ---- Spotlight / Focus Fix Mode ---- */
+.metrics-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.metric-item.is-focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-border), var(--accent-glow);
+}
+
+.metric-focus-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--accent-soft);
+  color: var(--accent);
+  vertical-align: middle;
+}
+
+.fixes-list li[data-focus-metric] {
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.fixes-list li[data-focus-metric]:hover {
+  transform: translateX(2px);
+}
+
+/* ---- Real-Athlete Photo Form Guides with SVG Callout Overlay ---- */
+.guide-photo-blueprint {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0B1014;
+}
+
+.guide-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: contrast(1.04) saturate(1.02);
+}
+
+.guide-photo-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }

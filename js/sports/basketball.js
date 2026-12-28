@@ -1,18 +1,20 @@
 /**
  * Basketball biomechanics analysis engine — shooting-first (Jump Shot, Free Throw, Three-Pointer)
- * plus Driving Layup & Floater. Measures release angle, projected shot arc, shooting elbow,
- * knee bend load, follow-through gooseneck, torso & base balance, and jump elevation/transfer.
+ * plus Driving Layup & Floater. Uses aspect-ratio-corrected 2D geometry, 3D worldLandmarks
+ * for interior joint angles, and in-frame boundary guards.
  * Zero external dependencies.
  */
 
 import {
   LANDMARKS,
-  calcAngle,
+  calcJointAngle,
   calcSegmentTiltFromVertical,
   calcSegmentTiltFromHorizontal,
+  scaleLandmarksForAspect,
   midpoint,
   distance2D,
   isVisible,
+  isInFrame,
   clamp,
   SportRegistry,
 } from '../biomechanics-core.js';
@@ -39,10 +41,11 @@ function scoreForStatus(status, deviationRatio = 0) {
   return null;
 }
 
-function getPoint(landmarks, idx) {
+function getPoint(landmarks, idx, rawLandmarks = null) {
   if (!Array.isArray(landmarks)) return null;
   const pt = landmarks[idx];
-  return isVisible(pt) ? pt : null;
+  const rawPt = Array.isArray(rawLandmarks) ? rawLandmarks[idx] : pt;
+  return isInFrame(rawPt) && isVisible(pt) ? pt : null;
 }
 
 function getBasketballIndices(handedness) {
@@ -86,7 +89,7 @@ function getBasketballIndices(handedness) {
 }
 
 /**
- * Compute launch angle above horizontal (0..90 deg) from p1 -> p2 regardless of left/right facing.
+ * Compute launch angle above horizontal (0..90 deg) on aspect-corrected points.
  */
 function calcElevationAngleDeg(fromPt, toPt) {
   if (!fromPt || !toPt) return null;
@@ -99,12 +102,12 @@ function calcElevationAngleDeg(fromPt, toPt) {
 /**
  * Determine facing direction (+1 right, -1 left) from nose/ears/wrists.
  */
-function inferFacingSign(landmarks, idx) {
-  const nose = getPoint(landmarks, LANDMARKS.NOSE);
-  const lEar = getPoint(landmarks, LANDMARKS.LEFT_EAR);
-  const rEar = getPoint(landmarks, LANDMARKS.RIGHT_EAR);
-  const sSh = getPoint(landmarks, idx.shootShoulder);
-  const sWr = getPoint(landmarks, idx.shootWrist);
+function inferFacingSign(scaled, raw, idx) {
+  const nose = getPoint(scaled, LANDMARKS.NOSE, raw);
+  const lEar = getPoint(scaled, LANDMARKS.LEFT_EAR, raw);
+  const rEar = getPoint(scaled, LANDMARKS.RIGHT_EAR, raw);
+  const sSh = getPoint(scaled, idx.shootShoulder, raw);
+  const sWr = getPoint(scaled, idx.shootWrist, raw);
 
   if (nose && (lEar || rEar)) {
     const earX = lEar && rEar ? (lEar.x + rEar.x) * 0.5 : (lEar || rEar).x;
@@ -119,17 +122,17 @@ function inferFacingSign(landmarks, idx) {
 }
 
 /**
- * Compute relative vertical jump elevation (% of standing body height) using frame history.
+ * Compute relative vertical jump elevation (% of standing body height) using in-frame ankles.
  */
-function computeJumpElevation(landmarks, idx, history, bodyHeight) {
-  const leadAnkle = getPoint(landmarks, idx.leadAnkle);
-  const trailAnkle = getPoint(landmarks, idx.trailAnkle);
+function computeJumpElevation(rawLandmarks, idx, history, bodyHeight) {
+  const leadAnkle = getPoint(rawLandmarks, idx.leadAnkle, rawLandmarks);
+  const trailAnkle = getPoint(rawLandmarks, idx.trailAnkle, rawLandmarks);
   const curAnkleY = leadAnkle && trailAnkle
     ? Math.max(leadAnkle.y, trailAnkle.y)
     : (leadAnkle || trailAnkle)?.y;
 
   if (!Number.isFinite(curAnkleY) || !Number.isFinite(bodyHeight) || bodyHeight < 0.1) {
-    return { liftPct: 0, baselineAnkleY: curAnkleY ?? 0.85, rising: false, descending: false };
+    return { liftPct: 0, baselineAnkleY: curAnkleY ?? 0.85, rising: false, descending: false, valid: false };
   }
 
   let baselineY = curAnkleY;
@@ -140,9 +143,9 @@ function computeJumpElevation(landmarks, idx, history, bodyHeight) {
       if (!Array.isArray(lm)) continue;
       const la = lm[idx.leadAnkle];
       const ta = lm[idx.trailAnkle];
-      const ay = isVisible(la) && isVisible(ta)
+      const ay = isInFrame(la) && isInFrame(ta)
         ? Math.max(la.y, ta.y)
-        : isVisible(la) ? la.y : isVisible(ta) ? ta.y : null;
+        : isInFrame(la) ? la.y : isInFrame(ta) ? ta.y : null;
       if (Number.isFinite(ay) && ay > baselineY) {
         baselineY = ay;
       }
@@ -151,9 +154,9 @@ function computeJumpElevation(landmarks, idx, history, bodyHeight) {
     if (Array.isArray(recent)) {
       const rla = recent[idx.leadAnkle];
       const rta = recent[idx.trailAnkle];
-      prevAnkleY = isVisible(rla) && isVisible(rta)
+      prevAnkleY = isInFrame(rla) && isInFrame(rta)
         ? Math.max(rla.y, rta.y)
-        : isVisible(rla) ? rla.y : isVisible(rta) ? rta.y : null;
+        : isInFrame(rla) ? rla.y : isInFrame(rta) ? rta.y : null;
     }
   }
 
@@ -165,22 +168,23 @@ function computeJumpElevation(landmarks, idx, history, bodyHeight) {
     baselineAnkleY: baselineY,
     rising: dy < -0.0025,
     descending: dy > 0.0025,
+    valid: true,
   };
 }
 
 /**
  * Detect shooting phase from pose + recent trajectory.
  */
-function detectShootingPhase(landmarks, idx, elbowAngle, kneeAngle, jumpInfo, history) {
-  const sSh = getPoint(landmarks, idx.shootShoulder);
-  const sWr = getPoint(landmarks, idx.shootWrist);
-  const nose = getPoint(landmarks, LANDMARKS.NOSE);
-  const refHeadY = nose ? nose.y : (sSh ? sSh.y - 0.08 : 0.3);
+function detectShootingPhase(raw, idx, elbowAngle, kneeAngle, jumpInfo, history, torsoH) {
+  const sSh = getPoint(raw, idx.shootShoulder, raw);
+  const sWr = getPoint(raw, idx.shootWrist, raw);
+  const nose = getPoint(raw, LANDMARKS.NOSE, raw);
+  const th = torsoH || 0.2;
+  const refHeadY = nose ? nose.y : (sSh ? sSh.y - th * 0.42 : 0.3);
 
-  const wristHigh = sWr && sSh ? sWr.y < refHeadY - 0.04 : false;
-  const wristAboveShoulder = sWr && sSh ? sWr.y < sSh.y - 0.02 : false;
+  const wristHigh = sWr && sSh ? sWr.y < refHeadY - th * 0.16 : false;
+  const wristInSetZone = sWr && sSh ? sWr.y < sSh.y + th * 0.12 : false;
 
-  // Check if recent frames already peaked at Release
   let sawReleaseRecently = false;
   if (Array.isArray(history) && history.length >= 2) {
     const tail = history.slice(-14);
@@ -196,15 +200,15 @@ function detectShootingPhase(landmarks, idx, elbowAngle, kneeAngle, jumpInfo, hi
     return 'Release';
   }
 
-  if (sawReleaseRecently && wristAboveShoulder && Number.isFinite(elbowAngle) && elbowAngle >= 132) {
+  if (sawReleaseRecently && wristInSetZone && Number.isFinite(elbowAngle) && elbowAngle >= 132) {
     return 'Follow-Through';
   }
 
-  if (jumpInfo.liftPct >= 3.5 && wristAboveShoulder) {
+  if (jumpInfo.valid && jumpInfo.liftPct >= 3.5 && wristInSetZone) {
     return 'Rise / Jump';
   }
 
-  if (wristAboveShoulder && Number.isFinite(elbowAngle) && elbowAngle < 146) {
+  if (wristInSetZone && Number.isFinite(elbowAngle) && elbowAngle < 146) {
     return 'Set Point';
   }
 
@@ -216,41 +220,61 @@ function detectShootingPhase(landmarks, idx, elbowAngle, kneeAngle, jumpInfo, hi
 }
 
 function analyzeShootingFrame(landmarks, options) {
-  const { subMode = 'jumpshot', handedness = 'right', cameraAngle = 'side', history = [] } = options;
+  const {
+    subMode = 'jumpshot',
+    handedness = 'right',
+    cameraAngle = 'side',
+    history = [],
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getBasketballIndices(handedness);
   const isFreeThrow = subMode === 'freethrow';
   const isThreePt = subMode === 'threept';
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
 
-  const sSh = getPoint(landmarks, idx.shootShoulder);
-  const sEl = getPoint(landmarks, idx.shootElbow);
-  const sWr = getPoint(landmarks, idx.shootWrist);
-  const sIdx = getPoint(landmarks, idx.shootIndex);
-  const gSh = getPoint(landmarks, idx.guideShoulder);
-  const gWr = getPoint(landmarks, idx.guideWrist);
-  const lHip = getPoint(landmarks, idx.leadHip);
-  const lKnee = getPoint(landmarks, idx.leadKnee);
-  const lAnkle = getPoint(landmarks, idx.leadAnkle);
-  const tHip = getPoint(landmarks, idx.trailHip);
-  const tKnee = getPoint(landmarks, idx.trailKnee);
-  const tAnkle = getPoint(landmarks, idx.trailAnkle);
-  const nose = getPoint(landmarks, LANDMARKS.NOSE);
+  const sSh = getPoint(scaled, idx.shootShoulder, landmarks);
+  const sEl = getPoint(scaled, idx.shootElbow, landmarks);
+  const sWr = getPoint(scaled, idx.shootWrist, landmarks);
+  const gSh = getPoint(scaled, idx.guideShoulder, landmarks);
+  const lHip = getPoint(scaled, idx.leadHip, landmarks);
+  const lAnkle = getPoint(scaled, idx.leadAnkle, landmarks);
+  const tHip = getPoint(scaled, idx.trailHip, landmarks);
+  const tAnkle = getPoint(scaled, idx.trailAnkle, landmarks);
+  const nose = getPoint(scaled, LANDMARKS.NOSE, landmarks);
+
+  // Raw coordinates for canvas overlay guides
+  const rawSWr = getPoint(landmarks, idx.shootWrist, landmarks);
+  const rawSSh = getPoint(landmarks, idx.shootShoulder, landmarks);
+  const rawGSh = getPoint(landmarks, idx.guideShoulder, landmarks);
+  const rawLHip = getPoint(landmarks, idx.leadHip, landmarks);
+  const rawTHip = getPoint(landmarks, idx.trailHip, landmarks);
+  const rawLAnkle = getPoint(landmarks, idx.leadAnkle, landmarks);
+  const rawTAnkle = getPoint(landmarks, idx.trailAnkle, landmarks);
+  const rawShMid = rawSSh && rawGSh ? midpoint(rawSSh, rawGSh) : (rawSSh || rawGSh);
+  const rawHipMid = rawLHip && rawTHip ? midpoint(rawLHip, rawTHip) : (rawLHip || rawTHip);
+  const rawAnkleMid = rawLAnkle && rawTAnkle ? midpoint(rawLAnkle, rawTAnkle) : (rawLAnkle || rawTAnkle);
 
   const shMid = sSh && gSh ? midpoint(sSh, gSh) : (sSh || gSh);
   const hipMid = lHip && tHip ? midpoint(lHip, tHip) : (lHip || tHip);
   const ankleMid = lAnkle && tAnkle ? midpoint(lAnkle, tAnkle) : (lAnkle || tAnkle);
   const torsoH = shMid && hipMid ? Math.max(0.08, distance2D(shMid, hipMid)) : 0.21;
-  const bodyH = nose && ankleMid ? Math.max(0.35, Math.abs(ankleMid.y - nose.y) * 1.12) : torsoH * 3.1;
+  const bodyH = nose && ankleMid ? Math.max(0.32, Math.abs(ankleMid.y - nose.y) * 1.12) : torsoH * 3.1;
 
-  const elbowAngle = calcAngle(sSh, sEl, sWr);
-  const leadKneeAngle = calcAngle(lHip, lKnee, lAnkle);
-  const trailKneeAngle = calcAngle(tHip, tKnee, tAnkle);
-  const kneeAngle = Number.isFinite(leadKneeAngle) && Number.isFinite(trailKneeAngle)
-    ? (leadKneeAngle + trailKneeAngle) * 0.5
-    : (leadKneeAngle ?? trailKneeAngle);
+  const elbowRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.shootShoulder, idx.shootElbow, idx.shootWrist);
+  const leadKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.leadHip, idx.leadKnee, idx.leadAnkle);
+  const trailKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.trailHip, idx.trailKnee, idx.trailAnkle);
+  const wristSnapRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.shootElbow, idx.shootWrist, idx.shootIndex);
+
+  const elbowAngle = elbowRes.angle;
+  const kneeAngle = Number.isFinite(leadKneeRes.angle) && Number.isFinite(trailKneeRes.angle)
+    ? (leadKneeRes.angle + trailKneeRes.angle) * 0.5
+    : (leadKneeRes.angle ?? trailKneeRes.angle);
+  const has3D = elbowRes.source === '3D' || leadKneeRes.source === '3D' || trailKneeRes.source === '3D';
 
   const jumpInfo = computeJumpElevation(landmarks, idx, history, bodyH);
-  const phase = detectShootingPhase(landmarks, idx, elbowAngle, kneeAngle, jumpInfo, history);
-  const facing = inferFacingSign(landmarks, idx);
+  const phase = detectShootingPhase(landmarks, idx, elbowAngle, kneeAngle, jumpInfo, history, torsoH);
+  const facing = inferFacingSign(scaled, landmarks, idx);
 
   const metrics = [];
   const jointStatuses = {};
@@ -264,7 +288,7 @@ function analyzeShootingFrame(landmarks, options) {
     }
   };
 
-  /* 1. Release Angle (forearm & shoulder-to-wrist launch angle above horizontal) */
+  /* 1. Release Angle (aspect-corrected!) */
   let releaseAngleDeg = null;
   if (sEl && sWr && sSh) {
     const forearmDeg = calcElevationAngleDeg(sEl, sWr);
@@ -321,14 +345,15 @@ function analyzeShootingFrame(landmarks, options) {
     });
     recordJoints([idx.shootWrist], status);
 
-    if (activeShotPhase) {
+    if (activeShotPhase && rawSWr) {
       const rad = releaseAngleDeg * (Math.PI / 180);
       const rayLen = 0.16;
+      const ar = Number.isFinite(aspectRatio) && aspectRatio > 0.1 ? aspectRatio : 1;
       guides.push({
-        p1: { x: sWr.x, y: sWr.y },
+        p1: { x: rawSWr.x, y: rawSWr.y },
         p2: {
-          x: clamp(sWr.x + facing * Math.cos(rad) * rayLen, 0.04, 0.96),
-          y: clamp(sWr.y - Math.sin(rad) * rayLen, 0.04, 0.92),
+          x: clamp(rawSWr.x + (facing * Math.cos(rad) * rayLen) / ar, 0.04, 0.96),
+          y: clamp(rawSWr.y - Math.sin(rad) * rayLen, 0.04, 0.92),
         },
         status,
         dashed: true,
@@ -337,11 +362,11 @@ function analyzeShootingFrame(landmarks, options) {
     }
   }
 
-  /* 2. Projected Shot Arc (entry angle at rim based on release angle + release height) */
+  /* 2. Projected Shot Arc */
   let projectedArcDeg = null;
-  if (Number.isFinite(releaseAngleDeg) && sWr && ankleMid) {
-    const releaseHeightRatio = clamp((ankleMid.y - sWr.y) / bodyH, 0.55, 1.35);
-    // Higher release allows slightly steeper entry for the same launch angle
+  if (Number.isFinite(releaseAngleDeg) && sWr && (ankleMid || hipMid)) {
+    const baseY = ankleMid ? ankleMid.y : (hipMid.y + torsoH * 1.55);
+    const releaseHeightRatio = clamp((baseY - sWr.y) / bodyH, 0.55, 1.35);
     const heightBonus = (releaseHeightRatio - 0.95) * 6;
     projectedArcDeg = clamp(releaseAngleDeg - 4 + heightBonus, 24, 65);
     const arcMin = 44;
@@ -388,7 +413,7 @@ function analyzeShootingFrame(landmarks, options) {
     });
   }
 
-  /* 3. Shooting Elbow (Side-on: L-shape set point / full extension at release; Front-on: elbow tuck alignment) */
+  /* 3. Shooting Elbow */
   if (sSh && sEl && sWr && Number.isFinite(elbowAngle)) {
     let status = 'good';
     let displayValue = `${Math.round(elbowAngle)}°`;
@@ -397,7 +422,6 @@ function analyzeShootingFrame(landmarks, options) {
     let fix = '';
 
     if (cameraAngle === 'front') {
-      // Measure lateral elbow flare relative to vertical line between shoulder & wrist
       const expectedX = (sSh.x + sWr.x) * 0.5;
       const flareRatio = Math.abs(sEl.x - expectedX) / torsoH;
       const flareDeg = Math.round(clamp(flareRatio * 68, 0, 45));
@@ -426,17 +450,18 @@ function analyzeShootingFrame(landmarks, options) {
         displayValue,
         targetText,
         status,
+        source: elbowRes.source,
         summary,
         fix,
         drill: 'Wall Elbow-Slide Drill: Stand sideways next to a wall and lift into your set point without your elbow flaring out.',
         joints: [idx.shootShoulder, idx.shootElbow, idx.shootWrist],
-        angleVertex: [idx.shootShoulder, idx.shootElbow, idx.shootWrist],
+        angleVertex: idx.shootElbow,
       });
       recordJoints([idx.shootShoulder, idx.shootElbow, idx.shootWrist], status);
     } else {
       if (phase === 'Set Point' || phase === 'Dip / Load' || phase === 'Gather / Setup') {
         targetText = '85°–105° at set';
-        if (elbowAngle >= 82 && elbowAngle <= 110) {
+        if (elbowAngle >= 82 && elbowAngle <= 112) {
           status = 'good';
           summary = `Compact ${Math.round(elbowAngle)}° shooting pocket — strong spring-loaded lever underneath the ball.`;
           fix = 'Keep the ball resting on your finger pads with a small daylight gap under your palm.';
@@ -445,7 +470,7 @@ function analyzeShootingFrame(landmarks, options) {
           summary = `Elbow is tightly pinched (${Math.round(elbowAngle)}°), pulling the ball back over your head like a catapult.`;
           fix = 'Open your forearm slightly forward near 90° so the shot flows upward in one smooth motion.';
         } else {
-          status = elbowAngle > 132 ? 'fix' : 'watch';
+          status = elbowAngle > 134 ? 'fix' : 'watch';
           summary = `Elbow is quite open (${Math.round(elbowAngle)}°) in the pocket, which can turn the shot into a two-handed push.`;
           fix = 'Load the elbow closer to a crisp 90° "L" under the ball before driving upward.';
         }
@@ -474,18 +499,19 @@ function analyzeShootingFrame(landmarks, options) {
         displayValue,
         targetText,
         status,
+        source: elbowRes.source,
         summary,
         fix,
         drill: 'BEEF Mirror Form Shots: Pause 1 second at your 90° set point, then extend straight up to a 170°+ finish.',
         joints: [idx.shootShoulder, idx.shootElbow, idx.shootWrist],
-        angleVertex: [idx.shootShoulder, idx.shootElbow, idx.shootWrist],
+        angleVertex: idx.shootElbow,
       });
       recordJoints([idx.shootShoulder, idx.shootElbow, idx.shootWrist], status);
     }
   }
 
   /* 4. Knee Bend (Athletic Load & Triple Extension) */
-  if (lHip && lKnee && lAnkle && Number.isFinite(kneeAngle)) {
+  if (Number.isFinite(kneeAngle)) {
     let status = 'good';
     let targetText = '115°–142° load · 160°+ rise';
     let summary = '';
@@ -533,19 +559,20 @@ function analyzeShootingFrame(landmarks, options) {
       displayValue: `${Math.round(kneeAngle)}°`,
       targetText,
       status,
+      source: leadKneeRes.source || trailKneeRes.source,
       summary,
       fix,
       drill: 'Drop-and-Pop Rhythm Shots: Catch on the hop with knees loaded near 130°, then rise smoothly in one fluid beat.',
       joints: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
-      angleVertex: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
+      angleVertex: idx.leadKnee,
     });
     recordJoints([idx.leadHip, idx.leadKnee, idx.leadAnkle], status);
   }
 
   /* 5. Follow-Through (Gooseneck Hold & High Finish) */
   if (sEl && sWr && sSh) {
-    const wristSnapAngle = sIdx ? calcAngle(sEl, sWr, sIdx) : null;
-    const headTopY = nose ? nose.y - 0.035 : sSh.y - 0.11;
+    const wristSnapAngle = wristSnapRes.angle;
+    const headTopY = nose ? nose.y - torsoH * 0.16 : sSh.y - torsoH * 0.5;
     const wristAboveHead = sWr.y < headTopY;
     const isFinishPhase = phase === 'Release' || phase === 'Follow-Through';
 
@@ -597,7 +624,7 @@ function analyzeShootingFrame(landmarks, options) {
     recordJoints([idx.shootWrist], status);
   }
 
-  /* 6. Balance & Posture (Torso Vertical Stability + Level Shoulders) */
+  /* 6. Balance & Posture */
   if (shMid && hipMid) {
     const torsoTiltAbs = Math.abs(calcSegmentTiltFromVertical(shMid, hipMid) || 0);
     const shLevelAbs = sSh && gSh ? Math.abs(calcSegmentTiltFromHorizontal(sSh, gSh) || 0) : 0;
@@ -639,15 +666,17 @@ function analyzeShootingFrame(landmarks, options) {
     });
     recordJoints([idx.leadHip, idx.trailHip], status);
 
-    guides.push({
-      type: 'vertical',
-      x: hipMid.x,
-      y1: Math.max(0.06, shMid.y - 0.14),
-      y2: Math.min(0.94, (ankleMid?.y ?? hipMid.y + 0.3) + 0.04),
-      status,
-      dashed: true,
-      label: 'Balance Line',
-    });
+    if (rawHipMid && rawShMid) {
+      guides.push({
+        type: 'vertical',
+        x: rawHipMid.x,
+        y1: Math.max(0.06, rawShMid.y - 0.14),
+        y2: Math.min(0.94, (rawAnkleMid?.y ?? rawHipMid.y + 0.3) + 0.04),
+        status,
+        dashed: true,
+        label: 'Balance Line',
+      });
+    }
   }
 
   /* 7. Jump Elevation & Energy Transfer */
@@ -655,11 +684,17 @@ function analyzeShootingFrame(landmarks, options) {
     const liftPct = Math.round(jumpInfo.liftPct);
     let status = 'good';
     let targetText = isFreeThrow ? '0%–5% grounded' : '8%–24% smooth lift';
-    let displayValue = isFreeThrow && liftPct <= 3 ? 'Grounded' : `${liftPct}% lift`;
+    let displayValue = !jumpInfo.valid
+      ? 'Feet cropped'
+      : isFreeThrow && liftPct <= 3 ? 'Grounded' : `${liftPct}% lift`;
     let summary = '';
     let fix = '';
 
-    if (isFreeThrow) {
+    if (!jumpInfo.valid) {
+      status = 'unknown';
+      summary = 'Ankles are outside the frame — step back slightly so both feet stay visible for jump elevation tracking.';
+      fix = 'Frame full body head-to-toe to measure vertical lift and release timing.';
+    } else if (isFreeThrow) {
       if (liftPct <= 5) {
         status = 'good';
         summary = 'Stable, grounded free-throw base rising smoothly onto the balls of your feet without jumping over the line.';
@@ -700,7 +735,7 @@ function analyzeShootingFrame(landmarks, options) {
     metrics.push({
       id: 'jump_lift',
       name: isFreeThrow ? 'Base Stability (Heel Lift)' : 'Jump Elevation & Timing',
-      value: liftPct,
+      value: jumpInfo.valid ? liftPct : null,
       unit: '%',
       displayValue,
       targetText,
@@ -713,10 +748,9 @@ function analyzeShootingFrame(landmarks, options) {
       joints: [idx.leadAnkle, idx.trailAnkle],
       angleVertex: null,
     });
-    recordJoints([idx.leadAnkle, idx.trailAnkle], status);
+    if (status !== 'unknown') recordJoints([idx.leadAnkle, idx.trailAnkle], status);
   }
 
-  // Overall frame score
   const scores = metrics
     .map((m) => scoreForStatus(m.status, 0.25))
     .filter((v) => typeof v === 'number');
@@ -729,6 +763,7 @@ function analyzeShootingFrame(landmarks, options) {
 
   return {
     phase,
+    measurementMode: has3D ? '3D' : '2D',
     overallScore,
     overallStatus,
     metrics,
@@ -737,35 +772,54 @@ function analyzeShootingFrame(landmarks, options) {
     telemetry: {
       releaseAngleDeg: Number.isFinite(releaseAngleDeg) ? Math.round(releaseAngleDeg) : null,
       projectedArcDeg: Number.isFinite(projectedArcDeg) ? Math.round(projectedArcDeg) : null,
-      jumpLiftPct: Math.round(jumpInfo.liftPct),
+      jumpLiftPct: jumpInfo.valid ? Math.round(jumpInfo.liftPct) : null,
     },
   };
 }
 
 function analyzeLayupFrame(landmarks, options) {
-  const { subMode = 'layup', handedness = 'right', history = [] } = options;
+  const {
+    subMode = 'layup',
+    handedness = 'right',
+    history = [],
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getBasketballIndices(handedness);
   const isFloater = subMode === 'floater';
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
 
-  const sSh = getPoint(landmarks, idx.shootShoulder);
-  const sEl = getPoint(landmarks, idx.shootElbow);
-  const sWr = getPoint(landmarks, idx.shootWrist);
-  const gSh = getPoint(landmarks, idx.guideShoulder);
-  const lHip = getPoint(landmarks, idx.leadHip);
-  const lKnee = getPoint(landmarks, idx.leadKnee);
-  const lAnkle = getPoint(landmarks, idx.leadAnkle);
-  const tHip = getPoint(landmarks, idx.trailHip);
-  const tKnee = getPoint(landmarks, idx.trailKnee);
-  const tAnkle = getPoint(landmarks, idx.trailAnkle);
-  const nose = getPoint(landmarks, LANDMARKS.NOSE);
+  const sSh = getPoint(scaled, idx.shootShoulder, landmarks);
+  const sEl = getPoint(scaled, idx.shootElbow, landmarks);
+  const sWr = getPoint(scaled, idx.shootWrist, landmarks);
+  const gSh = getPoint(scaled, idx.guideShoulder, landmarks);
+  const lHip = getPoint(scaled, idx.leadHip, landmarks);
+  const lAnkle = getPoint(scaled, idx.leadAnkle, landmarks);
+  const tHip = getPoint(scaled, idx.trailHip, landmarks);
+  const tAnkle = getPoint(scaled, idx.trailAnkle, landmarks);
+  const nose = getPoint(scaled, LANDMARKS.NOSE, landmarks);
+
+  const rawSSh = getPoint(landmarks, idx.shootShoulder, landmarks);
+  const rawGSh = getPoint(landmarks, idx.guideShoulder, landmarks);
+  const rawLHip = getPoint(landmarks, idx.leadHip, landmarks);
+  const rawTHip = getPoint(landmarks, idx.trailHip, landmarks);
+  const rawLAnkle = getPoint(landmarks, idx.leadAnkle, landmarks);
+  const rawTAnkle = getPoint(landmarks, idx.trailAnkle, landmarks);
+  const rawShMid = rawSSh && rawGSh ? midpoint(rawSSh, rawGSh) : (rawSSh || rawGSh);
+  const rawHipMid = rawLHip && rawTHip ? midpoint(rawLHip, rawTHip) : (rawLHip || rawTHip);
+  const rawAnkleMid = rawLAnkle && rawTAnkle ? midpoint(rawLAnkle, rawTAnkle) : (rawLAnkle || rawTAnkle);
 
   const shMid = sSh && gSh ? midpoint(sSh, gSh) : (sSh || gSh);
   const hipMid = lHip && tHip ? midpoint(lHip, tHip) : (lHip || tHip);
   const ankleMid = lAnkle && tAnkle ? midpoint(lAnkle, tAnkle) : (lAnkle || tAnkle);
-  const bodyH = nose && ankleMid ? Math.max(0.35, Math.abs(ankleMid.y - nose.y) * 1.12) : 0.65;
+  const bodyH = nose && ankleMid ? Math.max(0.32, Math.abs(ankleMid.y - nose.y) * 1.12) : 0.65;
 
-  const elbowAngle = calcAngle(sSh, sEl, sWr);
-  const driveKneeAngle = calcAngle(lHip, lKnee, lAnkle);
+  const elbowRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.shootShoulder, idx.shootElbow, idx.shootWrist);
+  const driveKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.leadHip, idx.leadKnee, idx.leadAnkle);
+  const elbowAngle = elbowRes.angle;
+  const driveKneeAngle = driveKneeRes.angle;
+  const has3D = elbowRes.source === '3D' || driveKneeRes.source === '3D';
+
   const jumpInfo = computeJumpElevation(landmarks, idx, history, bodyH);
   const releaseAngleDeg = sEl && sWr ? calcElevationAngleDeg(sEl, sWr) : null;
 
@@ -796,13 +850,14 @@ function analyzeLayupFrame(landmarks, options) {
       displayValue: `${Math.round(elbowAngle)}°`,
       targetText: `${target}°+ finish`,
       status,
+      source: elbowRes.source,
       summary: status === 'good'
         ? 'High, soft finish extending cleanly away from shot blockers.'
         : 'Finish is a little low — extend high toward the top corner of the backboard square.',
       fix: 'Reach tall with your finishing arm and kiss the ball softly high off the glass.',
       drill: 'Mikan Finishing Drill: 20 alternating high-glass layups focusing on full arm extension.',
       joints: [idx.shootShoulder, idx.shootElbow, idx.shootWrist],
-      angleVertex: [idx.shootShoulder, idx.shootElbow, idx.shootWrist],
+      angleVertex: idx.shootElbow,
     });
     recordJoints([idx.shootShoulder, idx.shootElbow, idx.shootWrist], status);
   }
@@ -840,13 +895,14 @@ function analyzeLayupFrame(landmarks, options) {
       displayValue: `${Math.round(driveKneeAngle)}°`,
       targetText: '≤ 115° high knee drive',
       status,
+      source: driveKneeRes.source,
       summary: status === 'good'
         ? 'Explosive knee drive lifting your body vertically toward the basket.'
         : 'Drive your shooting-side knee up higher (like a string tied from elbow to knee) for extra lift.',
       fix: 'Punch your inside knee upward aggressively off your plant foot to convert horizontal speed into vertical height.',
       drill: 'One-Step Knee-Drive Layups: Focus on snapping knee and finishing wrist upward together.',
       joints: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
-      angleVertex: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
+      angleVertex: idx.leadKnee,
     });
     recordJoints([idx.leadHip, idx.leadKnee, idx.leadAnkle], status);
   }
@@ -870,15 +926,17 @@ function analyzeLayupFrame(landmarks, options) {
       joints: [idx.shootShoulder, idx.leadHip],
       angleVertex: null,
     });
-    guides.push({
-      type: 'vertical',
-      x: hipMid.x,
-      y1: Math.max(0.08, shMid.y - 0.12),
-      y2: Math.min(0.94, (ankleMid?.y ?? 0.85) + 0.04),
-      status,
-      dashed: true,
-      label: 'Balance',
-    });
+    if (rawHipMid && rawShMid) {
+      guides.push({
+        type: 'vertical',
+        x: rawHipMid.x,
+        y1: Math.max(0.08, rawShMid.y - 0.12),
+        y2: Math.min(0.94, (rawAnkleMid?.y ?? 0.85) + 0.04),
+        status,
+        dashed: true,
+        label: 'Balance',
+      });
+    }
   }
 
   const scores = metrics.map((m) => scoreForStatus(m.status, 0.25)).filter((v) => typeof v === 'number');
@@ -888,6 +946,7 @@ function analyzeLayupFrame(landmarks, options) {
 
   return {
     phase,
+    measurementMode: has3D ? '3D' : '2D',
     overallScore,
     overallStatus: hasFix ? 'fix' : hasWatch ? 'watch' : 'good',
     metrics,
@@ -896,7 +955,7 @@ function analyzeLayupFrame(landmarks, options) {
     telemetry: {
       releaseAngleDeg: Number.isFinite(releaseAngleDeg) ? Math.round(releaseAngleDeg) : null,
       projectedArcDeg: null,
-      jumpLiftPct: Math.round(jumpInfo.liftPct),
+      jumpLiftPct: jumpInfo.valid ? Math.round(jumpInfo.liftPct) : null,
     },
   };
 }
@@ -1007,7 +1066,6 @@ function summarizeBasketballSession(frameRecords, options = {}) {
     addKeyFrame('Needs Most Attention', worstFrame, pickPrimaryMetricId(worstFrame.analysis));
   }
 
-  // Aggregate per-metric worst issues & strengths
   const metricStats = new Map();
   for (const rec of validFrames) {
     const inKey = keyPhaseNames.has(rec.analysis.phase);
@@ -1130,6 +1188,8 @@ export const BASKETBALL_SPORT = {
       handedness: options.handedness || 'right',
       cameraAngle: options.cameraAngle || 'side',
       history: options.history,
+      aspectRatio: options.aspectRatio || 1,
+      worldLandmarks: options.worldLandmarks || null,
     };
     if (normalized.mode === 'layup') {
       return analyzeLayupFrame(landmarks, normalized);

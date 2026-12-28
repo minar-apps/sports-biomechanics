@@ -1,16 +1,21 @@
 /**
  * Cricket biomechanics analysis rules for bowling (fast/medium & spin)
  * and batting (front-foot drive, stance & setup, pull/cut).
+ * Uses 3D worldLandmarks when available + aspect-ratio-corrected 2D fallback
+ * and in-frame boundary guards.
  */
 
 import {
   LANDMARKS,
   calcAngle,
+  calcJointAngle,
   calcSegmentTiltFromVertical,
   calcSegmentTiltFromHorizontal,
+  scaleLandmarksForAspect,
   midpoint,
   distance2D,
   isVisible,
+  isInFrame,
   clamp,
   SportRegistry,
 } from '../biomechanics-core.js';
@@ -105,45 +110,46 @@ function getCricketIndices(mode, handedness) {
   };
 }
 
-function getPoint(landmarks, idx) {
+function getPoint(landmarks, idx, rawLandmarks = null) {
   if (!Array.isArray(landmarks)) return null;
   const pt = landmarks[idx];
-  return isVisible(pt) ? pt : null;
+  const rawPt = Array.isArray(rawLandmarks) ? rawLandmarks[idx] : pt;
+  return isInFrame(rawPt) && isVisible(pt) ? pt : null;
 }
 
 /**
- * Measure head tilt from horizontal in degrees (always >= 0).
- * Uses ear-to-ear or eye-to-eye in front/back views, and falls back to
- * ear-to-nose levelness when ears are superimposed in a side-on view.
+ * Measure head tilt from horizontal in degrees (always >= 0) using aspect-scaled landmarks.
+ * Uses ear-to-ear or eye-to-eye in front/back views, and ear-to-eye (Frankfort horizontal plane)
+ * in side-on views instead of ear-to-nose pitch.
  */
-function measureHeadTilt(landmarks, cameraAngle, torsoH) {
-  const nose = getPoint(landmarks, LANDMARKS.NOSE);
-  const lEar = getPoint(landmarks, LANDMARKS.LEFT_EAR);
-  const rEar = getPoint(landmarks, LANDMARKS.RIGHT_EAR);
-  const lEye = getPoint(landmarks, LANDMARKS.LEFT_EYE);
-  const rEye = getPoint(landmarks, LANDMARKS.RIGHT_EYE);
+function measureHeadTilt(scaled, raw, cameraAngle, torsoH) {
+  const lEar = getPoint(scaled, LANDMARKS.LEFT_EAR, raw);
+  const rEar = getPoint(scaled, LANDMARKS.RIGHT_EAR, raw);
+  const lEye = getPoint(scaled, LANDMARKS.LEFT_EYE, raw);
+  const rEye = getPoint(scaled, LANDMARKS.RIGHT_EYE, raw);
 
   const minSpan = Math.max(0.025, (torsoH || 0.2) * 0.14);
 
   if (cameraAngle === 'front') {
-    if (lEar && rEar && Math.abs(rEar.x - lEar.x) >= minSpan * 0.5) {
-      const t = calcSegmentTiltFromHorizontal(lEar, rEar);
+    if (lEye && rEye && Math.abs(rEye.x - lEye.x) >= minSpan * 0.35) {
+      const t = calcSegmentTiltFromHorizontal(lEye, rEye);
       if (t !== null) return Math.abs(t);
     }
-    if (lEye && rEye && Math.abs(rEye.x - lEye.x) >= minSpan * 0.4) {
-      const t = calcSegmentTiltFromHorizontal(lEye, rEye);
+    if (lEar && rEar && Math.abs(rEar.x - lEar.x) >= minSpan * 0.45) {
+      const t = calcSegmentTiltFromHorizontal(lEar, rEar);
       if (t !== null) return Math.abs(t);
     }
   }
 
-  // Side-on view: when ears overlap in x, measure nose-to-ear horizontal line
   if (lEar && rEar && Math.abs(rEar.x - lEar.x) >= minSpan) {
     const t = calcSegmentTiltFromHorizontal(lEar, rEar);
     if (t !== null) return Math.abs(t);
   }
+  // Side-on Frankfort plane: ear-to-eye is anatomically level (~0°) when head is upright
   const earRef = (lEar && rEar) ? midpoint(lEar, rEar) : (lEar || rEar);
-  if (nose && earRef && Math.abs(nose.x - earRef.x) > 0.008) {
-    const t = calcSegmentTiltFromHorizontal(earRef, nose);
+  const eyeRef = (lEye && rEye) ? midpoint(lEye, rEye) : (lEye || rEye);
+  if (eyeRef && earRef && Math.abs(eyeRef.x - earRef.x) > 0.008) {
+    const t = calcSegmentTiltFromHorizontal(earRef, eyeRef);
     if (t !== null) return Math.abs(t);
   }
   if (lEye && rEye) {
@@ -154,17 +160,17 @@ function measureHeadTilt(landmarks, cameraAngle, torsoH) {
 }
 
 /**
- * Detect bowling delivery phase from pose geometry and optional frame history.
+ * Detect bowling delivery phase from aspect-corrected pose geometry and optional frame history.
  */
-function detectBowlingPhase(landmarks, idx, torsoH, strideRatio, history) {
-  const bShoulder = getPoint(landmarks, idx.bowlShoulder);
-  const bWrist = getPoint(landmarks, idx.bowlWrist);
-  const fShoulder = getPoint(landmarks, idx.frontShoulder);
-  const fWrist = getPoint(landmarks, idx.frontWrist);
-  const fAnkle = getPoint(landmarks, idx.frontAnkle);
-  const bAnkle = getPoint(landmarks, idx.backAnkle);
-  const fHip = getPoint(landmarks, idx.frontHip);
-  const bHip = getPoint(landmarks, idx.backHip);
+function detectBowlingPhase(scaled, raw, idx, torsoH, strideRatio, history, bowlElbowAngle) {
+  const bShoulder = getPoint(scaled, idx.bowlShoulder, raw);
+  const bWrist = getPoint(scaled, idx.bowlWrist, raw);
+  const fShoulder = getPoint(scaled, idx.frontShoulder, raw);
+  const fWrist = getPoint(scaled, idx.frontWrist, raw);
+  const fAnkle = getPoint(scaled, idx.frontAnkle, raw);
+  const bAnkle = getPoint(scaled, idx.backAnkle, raw);
+  const fHip = getPoint(scaled, idx.frontHip, raw);
+  const bHip = getPoint(scaled, idx.backHip, raw);
   const hipMid = fHip && bHip ? midpoint(fHip, bHip) : (fHip || bHip);
   const shoulderMid = bShoulder && fShoulder ? midpoint(bShoulder, fShoulder) : (bShoulder || fShoulder);
 
@@ -174,18 +180,17 @@ function detectBowlingPhase(landmarks, idx, torsoH, strideRatio, history) {
     : [];
   const sawReleaseRecently = recentPhases.includes('Release') || recentPhases.includes('Follow-Through');
 
-  // Check facing direction (front foot generally ahead of back foot in delivery)
   const dir = (fAnkle && bAnkle && Math.abs(fAnkle.x - bAnkle.x) > 0.03)
     ? (fAnkle.x >= bAnkle.x ? 1 : -1)
     : 1;
 
-  // 1. Release: bowling wrist high overhead near top of delivery arc (and back foot not yet swung past front)
+  // 1. Release: bowling wrist high overhead near top of delivery arc
   const backLegSwungForward = fAnkle && bAnkle && ((bAnkle.x - fAnkle.x) * dir > -th * 0.25);
   if (bWrist && bShoulder && bWrist.y < bShoulder.y - th * 0.52 && !backLegSwungForward) {
     return 'Release';
   }
 
-  // 2. Follow-Through: recently passed Release and arm is coming down/through, OR wrist crossed forward past hips
+  // 2. Follow-Through: recently passed Release and arm is coming down/through
   if (bWrist && hipMid && shoulderMid) {
     const wristForwardOfHip = (bWrist.x - hipMid.x) * dir > th * 0.18;
     const armDescendingAfterRelease = sawReleaseRecently && (bWrist.y > bShoulder.y - th * 0.45 || backLegSwungForward);
@@ -196,38 +201,34 @@ function detectBowlingPhase(landmarks, idx, torsoH, strideRatio, history) {
 
   // 3. Back-Foot Contact: front foot lifted higher than back foot while front arm is raised in gather/coil
   if (fAnkle && bAnkle && fAnkle.y < bAnkle.y - 0.025) {
-    if (fWrist && shoulderMid && fWrist.y < shoulderMid.y + th * 0.10) {
+    if (fWrist && shoulderMid && fWrist.y < shoulderMid.y + th * 0.12) {
       return 'Back-Foot Contact';
     }
   }
 
-  // 4. Front-Foot Contact: wide planted delivery stride (front foot forward of hips, bowling arm opening into arc)
-  const bowlElbow = getPoint(landmarks, idx.bowlElbow);
-  const bElbowAngle = calcAngle(bShoulder, bowlElbow, bWrist);
+  // 4. Front-Foot Contact: wide planted delivery stride
   const frontFootPlantedAhead = fAnkle && hipMid && ((fAnkle.x - hipMid.x) * dir > th * 0.35);
-  const deliveryArmOpening = (bElbowAngle === null || bElbowAngle >= 120)
+  const deliveryArmOpening = (bowlElbowAngle === null || bowlElbowAngle >= 120)
     || (fWrist && shoulderMid && fWrist.y < shoulderMid.y + th * 0.25);
 
-  if (strideRatio !== null && strideRatio >= 1.28 && frontFootPlantedAhead && deliveryArmOpening) {
+  if (strideRatio !== null && strideRatio >= 1.25 && frontFootPlantedAhead && deliveryArmOpening) {
     return 'Front-Foot Contact';
   }
 
-  // 5. Default early phase
   return 'Run-Up / Gather';
 }
 
 /**
- * Detect batting shot phase from pose geometry.
+ * Detect batting shot phase from aspect-corrected pose geometry.
  */
-function detectBattingPhase(landmarks, idx, torsoH, widthRatio, subMode) {
-  const lShoulder = getPoint(landmarks, idx.leadShoulder);
-  const bShoulder = getPoint(landmarks, idx.bottomShoulder);
-  const lWrist = getPoint(landmarks, idx.leadWrist);
-  const fHip = getPoint(landmarks, idx.frontHip);
-  const bHip = getPoint(landmarks, idx.backHip);
-  const fKnee = getPoint(landmarks, idx.frontKnee);
-  const fAnkle = getPoint(landmarks, idx.frontAnkle);
-  const bAnkle = getPoint(landmarks, idx.backAnkle);
+function detectBattingPhase(scaled, raw, idx, torsoH, widthRatio, subMode) {
+  const lShoulder = getPoint(scaled, idx.leadShoulder, raw);
+  const bShoulder = getPoint(scaled, idx.bottomShoulder, raw);
+  const lWrist = getPoint(scaled, idx.leadWrist, raw);
+  const fHip = getPoint(scaled, idx.frontHip, raw);
+  const bHip = getPoint(scaled, idx.backHip, raw);
+  const fAnkle = getPoint(scaled, idx.frontAnkle, raw);
+  const bAnkle = getPoint(scaled, idx.backAnkle, raw);
 
   const shoulderMid = lShoulder && bShoulder ? midpoint(lShoulder, bShoulder) : (lShoulder || bShoulder);
   const hipMid = fHip && bHip ? midpoint(fHip, bHip) : (fHip || bHip);
@@ -241,7 +242,6 @@ function detectBattingPhase(landmarks, idx, torsoH, widthRatio, subMode) {
     return 'Stance';
   }
 
-  // Follow-Through: lead wrist finishes high near/above shoulder and ahead of hips
   if (lWrist && shoulderMid && hipMid) {
     const wristAhead = (lWrist.x - hipMid.x) * dir > th * 0.08;
     if (lWrist.y <= shoulderMid.y + th * 0.18 && wristAhead) {
@@ -249,7 +249,6 @@ function detectBattingPhase(landmarks, idx, torsoH, widthRatio, subMode) {
     }
   }
 
-  // Wide stride: distinguish Stride (downswing prep) vs Contact / Impact
   if (widthRatio !== null && widthRatio >= 1.55) {
     if (lWrist && hipMid && shoulderMid) {
       const wristNearFront = (lWrist.x - hipMid.x) * dir > th * 0.20;
@@ -260,7 +259,6 @@ function detectBattingPhase(landmarks, idx, torsoH, widthRatio, subMode) {
     return 'Stride';
   }
 
-  // Backlift: hands drawn behind hips or lifted toward shoulder height before full stride
   if (lWrist && hipMid && shoulderMid) {
     const wristBack = (lWrist.x - hipMid.x) * dir < -th * 0.08;
     const wristHigh = lWrist.y < shoulderMid.y + th * 0.42;
@@ -273,9 +271,9 @@ function detectBattingPhase(landmarks, idx, torsoH, widthRatio, subMode) {
 }
 
 /**
- * Compute elbow extension delta across history for bowling (shoulder-height to release).
+ * Compute elbow extension delta across delivery arc (only FFC / Release frames).
  */
-function computeHistoryElbowDelta(currentAngle, bWrist, bShoulder, history, torsoH) {
+function computeHistoryElbowDelta(currentAngle, phase, bWrist, bShoulder, history, torsoH) {
   if (currentAngle === null || !Array.isArray(history) || history.length < 2) {
     return null;
   }
@@ -284,15 +282,15 @@ function computeHistoryElbowDelta(currentAngle, bWrist, bShoulder, history, tors
   for (const rec of history.slice(-24)) {
     const m = rec?.analysis?.metrics?.find?.((item) => item.id === 'bowling_elbow')
       || rec?.metrics?.find?.((item) => item.id === 'bowling_elbow');
-    const phase = rec?.phase || rec?.analysis?.phase;
-    if (m && Number.isFinite(m.value) && (phase === 'Front-Foot Contact' || phase === 'Release')) {
+    const p = rec?.phase || rec?.analysis?.phase;
+    if (m && Number.isFinite(m.value) && (p === 'Front-Foot Contact' || p === 'Release')) {
       relevant.push(m.value);
     }
   }
-  if (bWrist && bShoulder && bWrist.y <= bShoulder.y + th * 0.25) {
+  if ((phase === 'Front-Foot Contact' || phase === 'Release') && bWrist && bShoulder && bWrist.y <= bShoulder.y + th * 0.25) {
     relevant.push(currentAngle);
   }
-  if (relevant.length < 2) return null;
+  if (relevant.length < 3) return null;
 
   let minBefore = relevant[0];
   let maxDelta = 0;
@@ -308,46 +306,63 @@ function computeHistoryElbowDelta(currentAngle, bWrist, bShoulder, history, tors
 }
 
 function analyzeBowlingFrame(landmarks, options) {
-  const { subMode = 'fast', handedness = 'right', cameraAngle = 'side', history } = options;
+  const {
+    subMode = 'fast',
+    handedness = 'right',
+    cameraAngle = 'side',
+    history,
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getCricketIndices('bowling', handedness);
   const isSpin = subMode === 'spin';
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
 
-  const nose = getPoint(landmarks, LANDMARKS.NOSE);
-  const lShoulder = getPoint(landmarks, LANDMARKS.LEFT_SHOULDER);
-  const rShoulder = getPoint(landmarks, LANDMARKS.RIGHT_SHOULDER);
-  const lHip = getPoint(landmarks, LANDMARKS.LEFT_HIP);
-  const rHip = getPoint(landmarks, LANDMARKS.RIGHT_HIP);
+  const lShoulder = getPoint(scaled, LANDMARKS.LEFT_SHOULDER, landmarks);
+  const rShoulder = getPoint(scaled, LANDMARKS.RIGHT_SHOULDER, landmarks);
+  const lHip = getPoint(scaled, LANDMARKS.LEFT_HIP, landmarks);
+  const rHip = getPoint(scaled, LANDMARKS.RIGHT_HIP, landmarks);
   const shoulderMid = lShoulder && rShoulder ? midpoint(lShoulder, rShoulder) : (lShoulder || rShoulder);
   const hipMid = lHip && rHip ? midpoint(lHip, rHip) : (lHip || rHip);
   const torsoH = shoulderMid && hipMid ? distance2D(shoulderMid, hipMid) : null;
 
-  const frontHip = getPoint(landmarks, idx.frontHip);
-  const frontKnee = getPoint(landmarks, idx.frontKnee);
-  const frontAnkle = getPoint(landmarks, idx.frontAnkle);
-  const backAnkle = getPoint(landmarks, idx.backAnkle);
+  // Raw coordinates for canvas overlay guides
+  const rawNose = getPoint(landmarks, LANDMARKS.NOSE, landmarks);
+  const rawLSh = getPoint(landmarks, LANDMARKS.LEFT_SHOULDER, landmarks);
+  const rawRSh = getPoint(landmarks, LANDMARKS.RIGHT_SHOULDER, landmarks);
+  const rawLHip = getPoint(landmarks, LANDMARKS.LEFT_HIP, landmarks);
+  const rawRHip = getPoint(landmarks, LANDMARKS.RIGHT_HIP, landmarks);
+  const rawShMid = rawLSh && rawRSh ? midpoint(rawLSh, rawRSh) : (rawLSh || rawRSh);
+  const rawHipMid = rawLHip && rawRHip ? midpoint(rawLHip, rawRHip) : (rawLHip || rawRHip);
+  const rawFrontAnkle = getPoint(landmarks, idx.frontAnkle, landmarks);
 
-  const bowlShoulder = getPoint(landmarks, idx.bowlShoulder);
-  const bowlElbow = getPoint(landmarks, idx.bowlElbow);
-  const bowlWrist = getPoint(landmarks, idx.bowlWrist);
+  const frontAnkle = getPoint(scaled, idx.frontAnkle, landmarks);
+  const backAnkle = getPoint(scaled, idx.backAnkle, landmarks);
 
-  const frontShoulder = getPoint(landmarks, idx.frontShoulder);
-  const frontElbow = getPoint(landmarks, idx.frontElbow);
-  const frontWrist = getPoint(landmarks, idx.frontWrist);
+  const bowlShoulder = getPoint(scaled, idx.bowlShoulder, landmarks);
+  const bowlWrist = getPoint(scaled, idx.bowlWrist, landmarks);
+  const frontShoulder = getPoint(scaled, idx.frontShoulder, landmarks);
+  const frontWrist = getPoint(scaled, idx.frontWrist, landmarks);
 
   const ankleDist = frontAnkle && backAnkle ? distance2D(frontAnkle, backAnkle) : null;
   const strideRatio = ankleDist !== null && torsoH && torsoH > 0.03 ? ankleDist / torsoH : null;
 
-  const phase = detectBowlingPhase(landmarks, idx, torsoH, strideRatio, history);
+  const frontKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.frontHip, idx.frontKnee, idx.frontAnkle);
+  const bowlElbowRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.bowlShoulder, idx.bowlElbow, idx.bowlWrist);
+  const frontArmRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.frontShoulder, idx.frontElbow, idx.frontWrist);
+
+  const has3D = frontKneeRes.source === '3D' || bowlElbowRes.source === '3D' || frontArmRes.source === '3D';
+  const phase = detectBowlingPhase(scaled, landmarks, idx, torsoH, strideRatio, history, bowlElbowRes.angle);
   const metrics = [];
   const metricScores = [];
   const guides = [];
 
   // 1. Front-Knee Brace Angle
-  const frontKneeAngle = calcAngle(frontHip, frontKnee, frontAnkle);
+  const frontKneeAngle = frontKneeRes.angle;
   {
     let status = 'unknown';
     let score = null;
-    let summary = 'Front leg landmarks not clearly visible.';
+    let summary = 'Front leg landmarks not clearly visible in frame.';
     const targetText = isSpin ? '145°–175°' : '158°–180°';
     const fix = isSpin
       ? 'Keep a controlled, stable pivot through the front knee so energy transfers into spin rather than sinking.'
@@ -357,7 +372,12 @@ function analyzeBowlingFrame(landmarks, options) {
       : 'Stiff-Front-Leg Wall Drill: Walk into front-foot contact with a braced front leg, then progress to 5-step delivery bounds.';
 
     if (frontKneeAngle !== null) {
-      if (isSpin) {
+      const inKeyDelivery = phase === 'Front-Foot Contact' || phase === 'Release';
+      if (!inKeyDelivery) {
+        status = 'good';
+        score = scoreForStatus('good', 0.25);
+        summary = `Front knee at ${Math.round(frontKneeAngle)}° (${phase} — bracing is graded at front-foot contact & release).`;
+      } else if (isSpin) {
         if (frontKneeAngle >= 145 && frontKneeAngle <= 175) {
           status = 'good';
           score = scoreForStatus('good', Math.abs(frontKneeAngle - 160) / 15);
@@ -381,9 +401,7 @@ function analyzeBowlingFrame(landmarks, options) {
         } else if (frontKneeAngle >= 145) {
           status = 'watch';
           score = scoreForStatus('watch', (158 - frontKneeAngle) / 13);
-          summary = phase === 'Front-Foot Contact' || phase === 'Release'
-            ? 'Slight front-knee flex at delivery—bracing firmer adds pace and stability.'
-            : 'Moderate front-knee bend; evaluate closely at front-foot contact and release.';
+          summary = 'Slight front-knee flex at delivery—bracing firmer adds pace and stability.';
         } else {
           status = 'fix';
           score = scoreForStatus('fix', clamp((145 - frontKneeAngle) / 30, 0, 1));
@@ -400,6 +418,7 @@ function analyzeBowlingFrame(landmarks, options) {
       displayValue: frontKneeAngle !== null ? `${Math.round(frontKneeAngle)}°` : '—',
       targetText,
       status,
+      source: frontKneeRes.source,
       joints: [idx.frontHip, idx.frontKnee, idx.frontAnkle],
       angleVertex: idx.frontKnee,
       summary,
@@ -409,41 +428,49 @@ function analyzeBowlingFrame(landmarks, options) {
     if (score !== null) metricScores.push({ score, weight: 1.5 });
   }
 
-  // 2. Bowling-Arm Extension (ICC 15° elbow bend tolerance)
-  const bowlElbowAngle = calcAngle(bowlShoulder, bowlElbow, bowlWrist);
-  const elbowFlexDelta = computeHistoryElbowDelta(bowlElbowAngle, bowlWrist, bowlShoulder, history, torsoH);
+  // 2. Bowling-Arm Extension (ICC 15° elbow straightening tolerance — phase-gated to delivery arc)
+  const bowlElbowAngle = bowlElbowRes.angle;
+  const elbowFlexDelta = computeHistoryElbowDelta(bowlElbowAngle, phase, bowlWrist, bowlShoulder, history, torsoH);
   {
     let status = 'unknown';
     let score = null;
     let summary = 'Bowling arm not fully visible in this frame.';
-    const targetText = '165°–180° (≤15° bend)';
+    const targetText = '165°–180° (≤15° delta)';
     const fix = 'Keep the bowling arm long and straight from the moment the hand passes shoulder height all the way through release.';
     const drill = 'Straight-Arm Mirror & Target Drill: Practice slow-motion shadow deliveries from side-on, keeping the elbow extended past the ear.';
 
     if (bowlElbowAngle !== null) {
       const bendDeg = Math.max(0, Math.round(180 - bowlElbowAngle));
-      if (bowlElbowAngle >= 165) {
-        status = 'good';
-        score = scoreForStatus('good', (180 - bowlElbowAngle) / 15);
-        summary = `Clean straight bowling arm (~${bendDeg}° bend, well within ICC 15° guide).`;
-      } else if (bowlElbowAngle >= 155) {
-        status = 'watch';
-        score = scoreForStatus('watch', (165 - bowlElbowAngle) / 10);
-        summary = `Mild bowling-arm bend (~${bendDeg}°)—monitor straightening from shoulder height to release.`;
-      } else {
-        status = 'fix';
-        score = scoreForStatus('fix', clamp((155 - bowlElbowAngle) / 30, 0, 1));
-        summary = `Noticeable arm bend (~${bendDeg}°)—check for elbow straightening during the delivery arc.`;
-      }
+      const inDeliveryArc = phase === 'Front-Foot Contact' || phase === 'Release';
 
-      if (elbowFlexDelta !== null && elbowFlexDelta > 15) {
-        status = 'fix';
-        score = Math.min(score ?? 45, 42);
-        summary += ` Detected ~${elbowFlexDelta}° extension change through the arc.`;
-      } else if (elbowFlexDelta !== null && elbowFlexDelta >= 10 && status === 'good') {
-        status = 'watch';
-        score = Math.min(score ?? 72, 70);
-        summary += ` (~${elbowFlexDelta}° flex change across delivery).`;
+      if (!inDeliveryArc) {
+        status = 'good';
+        score = scoreForStatus('good', 0.25);
+        summary = `${phase} arm angle (${Math.round(bowlElbowAngle)}°) — ICC 15° straightening is graded from shoulder-height to release.`;
+      } else {
+        if (bowlElbowAngle >= 165) {
+          status = 'good';
+          score = scoreForStatus('good', (180 - bowlElbowAngle) / 15);
+          summary = `Clean straight bowling arm (~${bendDeg}° bend, well within ICC 15° guide).`;
+        } else if (bowlElbowAngle >= 152) {
+          status = 'watch';
+          score = scoreForStatus('watch', (165 - bowlElbowAngle) / 13);
+          summary = `Mild static elbow bend (~${bendDeg}°)—ICC permits a fixed bend if straightening through release stays ≤15°.`;
+        } else {
+          status = 'fix';
+          score = scoreForStatus('fix', clamp((152 - bowlElbowAngle) / 30, 0, 1));
+          summary = `Noticeable arm bend (~${bendDeg}°) in delivery arc—check for elbow straightening toward release.`;
+        }
+
+        if (elbowFlexDelta !== null && elbowFlexDelta > 15) {
+          status = 'fix';
+          score = Math.min(score ?? 45, 42);
+          summary += ` Detected ~${elbowFlexDelta}° extension straightening through the delivery arc.`;
+        } else if (elbowFlexDelta !== null && elbowFlexDelta >= 10 && status === 'good') {
+          status = 'watch';
+          score = Math.min(score ?? 72, 70);
+          summary += ` (~${elbowFlexDelta}° flex change across delivery).`;
+        }
       }
     }
 
@@ -455,6 +482,7 @@ function analyzeBowlingFrame(landmarks, options) {
       displayValue: bowlElbowAngle !== null ? `${Math.round(bowlElbowAngle)}°` : '—',
       targetText,
       status,
+      source: bowlElbowRes.source,
       joints: [idx.bowlShoulder, idx.bowlElbow, idx.bowlWrist],
       angleVertex: idx.bowlElbow,
       elbowFlexDelta,
@@ -515,11 +543,11 @@ function analyzeBowlingFrame(landmarks, options) {
         }
       }
 
-      if (hipMid && shoulderMid) {
+      if (rawHipMid && rawShMid) {
         guides.push({
           type: 'vertical',
-          from: { x: hipMid.x, y: hipMid.y },
-          to: { x: hipMid.x, y: Math.max(0.05, shoulderMid.y - 0.08) },
+          from: { x: rawHipMid.x, y: rawHipMid.y },
+          to: { x: rawHipMid.x, y: Math.max(0.05, rawShMid.y - 0.08) },
           status,
           label: 'Vertical Ref',
         });
@@ -544,7 +572,7 @@ function analyzeBowlingFrame(landmarks, options) {
   }
 
   // 4. Head Stability & Levelness
-  const headTilt = measureHeadTilt(landmarks, cameraAngle, torsoH);
+  const headTilt = measureHeadTilt(scaled, landmarks, cameraAngle, torsoH);
   {
     let status = 'unknown';
     let score = null;
@@ -568,11 +596,11 @@ function analyzeBowlingFrame(landmarks, options) {
         summary = 'Head falling off-level—pulls your torso and bowling line away from the target.';
       }
 
-      if (nose && frontAnkle) {
+      if (rawNose && rawFrontAnkle) {
         guides.push({
           type: 'vertical',
-          from: { x: nose.x, y: nose.y },
-          to: { x: nose.x, y: frontAnkle.y },
+          from: { x: rawNose.x, y: rawNose.y },
+          to: { x: rawNose.x, y: rawFrontAnkle.y },
           status,
           label: 'Head Line',
         });
@@ -597,7 +625,7 @@ function analyzeBowlingFrame(landmarks, options) {
   }
 
   // 5. Front (Non-Bowling) Arm Pull / Height
-  const frontArmAngle = calcAngle(frontShoulder, frontElbow, frontWrist);
+  const frontArmAngle = frontArmRes.angle;
   {
     let status = 'unknown';
     let score = null;
@@ -643,6 +671,7 @@ function analyzeBowlingFrame(landmarks, options) {
       displayValue: frontArmAngle !== null ? `${Math.round(frontArmAngle)}°` : '—',
       targetText,
       status,
+      source: frontArmRes.source,
       joints: [idx.frontShoulder, idx.frontElbow, idx.frontWrist],
       angleVertex: idx.frontElbow,
       summary,
@@ -652,13 +681,13 @@ function analyzeBowlingFrame(landmarks, options) {
     if (score !== null) metricScores.push({ score, weight: 0.9 });
   }
 
-  // 6. Stride Length Ratio
+  // 6. Stride Length Ratio (aspect-corrected!)
   {
     let status = 'unknown';
     let score = null;
     const isFront = cameraAngle === 'front';
     const targetText = isSpin ? '1.1x–1.7x torso' : '1.4x–2.0x torso';
-    let summary = 'Ankle or torso landmarks not clearly visible.';
+    let summary = 'Ankle or torso landmarks not clearly visible in frame.';
     const fix = 'Aim for a balanced, athletic delivery stride—neither cramped nor over-extended—so your front leg can brace cleanly.';
     const drill = 'Stride-Marker Drill: Place tape markers at your ideal delivery stride length and groove consistent foot placement.';
 
@@ -667,7 +696,6 @@ function analyzeBowlingFrame(landmarks, options) {
       const isDeliveryStride = phase === 'Front-Foot Contact';
 
       if (isFront) {
-        // Foreshortened in front/back camera view
         status = strideRatio > 2.25 ? 'watch' : 'good';
         score = scoreForStatus(status, 0.2);
         summary = 'Stride length is best evaluated from a side-on camera angle.';
@@ -746,32 +774,40 @@ function analyzeBowlingFrame(landmarks, options) {
     }
   }
 
-  return finalizeFrameResult(metrics, metricScores, phase, guides);
+  return finalizeFrameResult(metrics, metricScores, phase, guides, has3D ? '3D' : '2D');
 }
 
 function analyzeBattingFrame(landmarks, options) {
-  const { subMode = 'drive', handedness = 'right', cameraAngle = 'side' } = options;
+  const {
+    subMode = 'drive',
+    handedness = 'right',
+    cameraAngle = 'side',
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getCricketIndices('batting', handedness);
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
 
-  const nose = getPoint(landmarks, LANDMARKS.NOSE);
-  const lShoulder = getPoint(landmarks, LANDMARKS.LEFT_SHOULDER);
-  const rShoulder = getPoint(landmarks, LANDMARKS.RIGHT_SHOULDER);
-  const lHip = getPoint(landmarks, LANDMARKS.LEFT_HIP);
-  const rHip = getPoint(landmarks, LANDMARKS.RIGHT_HIP);
+  const nose = getPoint(scaled, LANDMARKS.NOSE, landmarks);
+  const lShoulder = getPoint(scaled, LANDMARKS.LEFT_SHOULDER, landmarks);
+  const rShoulder = getPoint(scaled, LANDMARKS.RIGHT_SHOULDER, landmarks);
+  const lHip = getPoint(scaled, LANDMARKS.LEFT_HIP, landmarks);
+  const rHip = getPoint(scaled, LANDMARKS.RIGHT_HIP, landmarks);
   const shoulderMid = lShoulder && rShoulder ? midpoint(lShoulder, rShoulder) : (lShoulder || rShoulder);
   const hipMid = lHip && rHip ? midpoint(lHip, rHip) : (lHip || rHip);
   const torsoH = shoulderMid && hipMid ? distance2D(shoulderMid, hipMid) : null;
 
-  const frontHip = getPoint(landmarks, idx.frontHip);
-  const frontKnee = getPoint(landmarks, idx.frontKnee);
-  const frontAnkle = getPoint(landmarks, idx.frontAnkle);
-  const backHip = getPoint(landmarks, idx.backHip);
-  const backKnee = getPoint(landmarks, idx.backKnee);
-  const backAnkle = getPoint(landmarks, idx.backAnkle);
+  const rawNose = getPoint(landmarks, LANDMARKS.NOSE, landmarks);
+  const rawFrontKnee = getPoint(landmarks, idx.frontKnee, landmarks);
+  const rawFrontAnkle = getPoint(landmarks, idx.frontAnkle, landmarks);
 
-  const leadShoulder = getPoint(landmarks, idx.leadShoulder);
-  const leadElbow = getPoint(landmarks, idx.leadElbow);
-  const leadWrist = getPoint(landmarks, idx.leadWrist);
+  const frontKnee = getPoint(scaled, idx.frontKnee, landmarks);
+  const frontAnkle = getPoint(scaled, idx.frontAnkle, landmarks);
+  const backKnee = getPoint(scaled, idx.backKnee, landmarks);
+  const backAnkle = getPoint(scaled, idx.backAnkle, landmarks);
+
+  const leadElbow = getPoint(scaled, idx.leadElbow, landmarks);
+  const leadWrist = getPoint(scaled, idx.leadWrist, landmarks);
 
   const shoulderDist = lShoulder && rShoulder ? distance2D(lShoulder, rShoulder) : 0;
   const refShoulderW = torsoH ? Math.max(shoulderDist || 0, torsoH * 0.68) : (shoulderDist || null);
@@ -780,13 +816,18 @@ function analyzeBattingFrame(landmarks, options) {
     ? ankleDist / refShoulderW
     : null;
 
-  const phase = detectBattingPhase(landmarks, idx, torsoH, widthRatio, subMode);
+  const frontKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.frontHip, idx.frontKnee, idx.frontAnkle);
+  const leadElbowRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.leadShoulder, idx.leadElbow, idx.leadWrist);
+  const backKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.backHip, idx.backKnee, idx.backAnkle);
+  const has3D = frontKneeRes.source === '3D' || leadElbowRes.source === '3D' || backKneeRes.source === '3D';
+
+  const phase = detectBattingPhase(scaled, landmarks, idx, torsoH, widthRatio, subMode);
   const metrics = [];
   const metricScores = [];
   const guides = [];
 
   // 1. Eye Level & Head Tilt
-  const headTilt = measureHeadTilt(landmarks, cameraAngle, torsoH);
+  const headTilt = measureHeadTilt(scaled, landmarks, cameraAngle, torsoH);
   {
     let status = 'unknown';
     let score = null;
@@ -810,11 +851,11 @@ function analyzeBattingFrame(landmarks, options) {
         summary = 'Head tilting off-level—leads to playing across the line and losing balance.';
       }
 
-      if (nose) {
+      if (rawNose) {
         guides.push({
           type: 'horizontal',
-          from: { x: Math.max(0.05, nose.x - 0.09), y: nose.y },
-          to: { x: Math.min(0.95, nose.x + 0.09), y: nose.y },
+          from: { x: Math.max(0.05, rawNose.x - 0.09), y: rawNose.y },
+          to: { x: Math.min(0.95, rawNose.x + 0.09), y: rawNose.y },
           status,
           label: 'Eye Level',
         });
@@ -891,7 +932,6 @@ function analyzeBattingFrame(landmarks, options) {
             : 'Falling far backward off balance—stay tall over your back leg.';
         }
       } else {
-        // Front-Foot Drive: nose should align closely over front knee
         const signed = ((nose.x - frontKnee.x) * dir) / torsoH;
         offsetPct = Math.round(Math.abs(signed) * 100);
         if (signed >= -0.28 && signed <= 0.24) {
@@ -913,13 +953,15 @@ function analyzeBattingFrame(landmarks, options) {
         }
       }
 
-      guides.push({
-        type: 'vertical',
-        from: { x: nose.x, y: nose.y },
-        to: { x: nose.x, y: frontAnkle ? frontAnkle.y : frontKnee.y + 0.12 },
-        status,
-        label: 'Head Balance',
-      });
+      if (rawNose && (rawFrontAnkle || rawFrontKnee)) {
+        guides.push({
+          type: 'vertical',
+          from: { x: rawNose.x, y: rawNose.y },
+          to: { x: rawNose.x, y: rawFrontAnkle ? rawFrontAnkle.y : rawFrontKnee.y + 0.12 },
+          status,
+          label: 'Head Balance',
+        });
+      }
     }
 
     metrics.push({
@@ -940,7 +982,7 @@ function analyzeBattingFrame(landmarks, options) {
   }
 
   // 3. Front-Knee Flex (Batting)
-  const frontKneeAngle = calcAngle(frontHip, frontKnee, frontAnkle);
+  const frontKneeAngle = frontKneeRes.angle;
   {
     let status = 'unknown';
     let score = null;
@@ -985,6 +1027,7 @@ function analyzeBattingFrame(landmarks, options) {
       displayValue: frontKneeAngle !== null ? `${Math.round(frontKneeAngle)}°` : '—',
       targetText,
       status,
+      source: frontKneeRes.source,
       joints: [idx.frontHip, idx.frontKnee, idx.frontAnkle],
       angleVertex: idx.frontKnee,
       summary,
@@ -995,7 +1038,7 @@ function analyzeBattingFrame(landmarks, options) {
   }
 
   // 4. Top-Hand (Front) Elbow Angle & Height
-  const leadElbowAngle = calcAngle(leadShoulder, leadElbow, leadWrist);
+  const leadElbowAngle = leadElbowRes.angle;
   {
     let status = 'unknown';
     let score = null;
@@ -1048,6 +1091,7 @@ function analyzeBattingFrame(landmarks, options) {
       displayValue: leadElbowAngle !== null ? `${Math.round(leadElbowAngle)}°` : '—',
       targetText,
       status,
+      source: leadElbowRes.source,
       joints: [idx.leadShoulder, idx.leadElbow, idx.leadWrist],
       angleVertex: idx.leadElbow,
       summary,
@@ -1132,7 +1176,7 @@ function analyzeBattingFrame(landmarks, options) {
   }
 
   // 6. Back-Knee Support & Weight Transfer
-  const backKneeAngle = calcAngle(backHip, backKnee, backAnkle);
+  const backKneeAngle = backKneeRes.angle;
   {
     let status = 'unknown';
     let score = null;
@@ -1177,6 +1221,7 @@ function analyzeBattingFrame(landmarks, options) {
       displayValue: backKneeAngle !== null ? `${Math.round(backKneeAngle)}°` : '—',
       targetText,
       status,
+      source: backKneeRes.source,
       joints: [idx.backHip, idx.backKnee, idx.backAnkle],
       angleVertex: idx.backKnee,
       summary,
@@ -1186,10 +1231,10 @@ function analyzeBattingFrame(landmarks, options) {
     if (score !== null) metricScores.push({ score, weight: 0.9 });
   }
 
-  return finalizeFrameResult(metrics, metricScores, phase, guides);
+  return finalizeFrameResult(metrics, metricScores, phase, guides, has3D ? '3D' : '2D');
 }
 
-function finalizeFrameResult(metrics, metricScores, phase, guides) {
+function finalizeFrameResult(metrics, metricScores, phase, guides, measurementMode = '2D') {
   const jointStatuses = {};
   let fixCount = 0;
   let watchCount = 0;
@@ -1231,6 +1276,7 @@ function finalizeFrameResult(metrics, metricScores, phase, guides) {
     overallScore,
     overallStatus,
     phase,
+    measurementMode,
     metrics,
     jointStatuses,
     guides,
@@ -1248,7 +1294,7 @@ function summarizeCricketSession(frameRecords, options = {}) {
       overallScore: 0,
       overallStatus: 'unknown',
       frameCount: 0,
-      elbowExtensionDeltaDeg: mode === 'bowling' ? 0 : null,
+      elbowExtensionDeltaDeg: null,
       keyFrames: [],
       topFixes: [],
       strengths: [],
@@ -1259,7 +1305,6 @@ function summarizeCricketSession(frameRecords, options = {}) {
     ? new Set(['Front-Foot Contact', 'Release'])
     : new Set(['Contact / Impact', 'Stride']);
 
-  // Weighted session score (give key action phases 2x emphasis)
   let scoreSum = 0;
   let weightSum = 0;
   for (const rec of validFrames) {
@@ -1269,7 +1314,7 @@ function summarizeCricketSession(frameRecords, options = {}) {
   }
   const overallScore = Math.round(scoreSum / weightSum);
 
-  // Bowling elbow extension delta across the delivery arc (FFC / horizontal-arm -> Release)
+  // Bowling elbow extension delta across delivery arc (requires >= 3 delivery-arc frames)
   let elbowExtensionDeltaDeg = null;
   if (mode === 'bowling') {
     const armAngles = [];
@@ -1282,7 +1327,7 @@ function summarizeCricketSession(frameRecords, options = {}) {
         }
       }
     }
-    if (armAngles.length >= 2) {
+    if (armAngles.length >= 3) {
       let minAngle = armAngles[0].angle;
       let maxDelta = 0;
       for (let i = 1; i < armAngles.length; i++) {
@@ -1294,11 +1339,10 @@ function summarizeCricketSession(frameRecords, options = {}) {
       }
       elbowExtensionDeltaDeg = Math.round(maxDelta);
     } else {
-      elbowExtensionDeltaDeg = 0;
+      elbowExtensionDeltaDeg = null;
     }
   }
 
-  // Helper to pick best metricId on a frame (worst status first)
   const pickPrimaryMetricId = (analysis) => {
     const sorted = [...analysis.metrics].sort(
       (a, b) => (STATUS_SEVERITY[b.status] || 0) - (STATUS_SEVERITY[a.status] || 0)
@@ -1306,7 +1350,6 @@ function summarizeCricketSession(frameRecords, options = {}) {
     return sorted[0]?.id || null;
   };
 
-  // Build keyFrames
   const keyFrames = [];
   const addKeyFrame = (label, rec, preferredMetricId = null) => {
     if (!rec) return;
@@ -1328,7 +1371,6 @@ function summarizeCricketSession(frameRecords, options = {}) {
       addKeyFrame('Back-Foot Contact', bfcFrames[Math.floor(bfcFrames.length / 2)], 'front_arm');
     }
     if (ffcFrames.length > 0) {
-      // Pick FFC frame with lowest front knee angle (peak load)
       const peakFfc = ffcFrames.reduce((best, cur) => {
         const curKnee = cur.analysis.metrics.find((m) => m.id === 'front_knee')?.value ?? 180;
         const bestKnee = best.analysis.metrics.find((m) => m.id === 'front_knee')?.value ?? 180;
@@ -1355,7 +1397,6 @@ function summarizeCricketSession(frameRecords, options = {}) {
     }
   }
 
-  // Always include the frame that needs most attention (preferring key phases if they have issues)
   const keyPhaseFrames = validFrames.filter((r) => keyPhaseNames.has(r.analysis.phase));
   const poolForWorst = keyPhaseFrames.length > 0 ? keyPhaseFrames : validFrames;
   const worstFrame = poolForWorst.reduce(
@@ -1366,7 +1407,6 @@ function summarizeCricketSession(frameRecords, options = {}) {
     addKeyFrame('Needs Most Attention', worstFrame, pickPrimaryMetricId(worstFrame.analysis));
   }
 
-  // Aggregate per-metric worst issues & strengths
   const phaseSensitiveMetrics = new Set([
     'front_knee',
     'bowling_elbow',
@@ -1384,10 +1424,7 @@ function summarizeCricketSession(frameRecords, options = {}) {
     for (const m of rec.analysis.metrics) {
       if (m.status === 'unknown') continue;
       if (!metricStats.has(m.id)) {
-        metricStats.set(m.id, {
-          all: [],
-          keyOnly: [],
-        });
+        metricStats.set(m.id, { all: [], keyOnly: [] });
       }
       const bucket = metricStats.get(m.id);
       const entry = { time: rec.time || 0, metric: m };
@@ -1420,7 +1457,6 @@ function summarizeCricketSession(frameRecords, options = {}) {
       if (curSev > worstSev) {
         worst = e;
       } else if (curSev === worstSev && s !== 'good' && Number.isFinite(e.metric.value) && Number.isFinite(worst.metric.value)) {
-        // Prefer more extreme value on ties (e.g., lower knee/elbow angle or higher tilt)
         const isTiltOrOffset = metricId.includes('tilt') || metricId.includes('head') || metricId.includes('torso');
         if (isTiltOrOffset ? e.metric.value > worst.metric.value : e.metric.value < worst.metric.value) {
           worst = e;
@@ -1515,6 +1551,8 @@ export const CRICKET_SPORT = {
       handedness: options.handedness || 'right',
       cameraAngle: options.cameraAngle || 'side',
       history: options.history,
+      aspectRatio: options.aspectRatio || 1,
+      worldLandmarks: options.worldLandmarks || null,
     };
     if (normalized.mode === 'batting') {
       return analyzeBattingFrame(landmarks, normalized);

@@ -1,8 +1,9 @@
 /**
  * FormLab — High-DPI Canvas Overlay Renderer
- * Renders video/image source with exact object-fit:contain math, camera framing guides,
- * biomechanical reference lines, motion trails, status-coded stick skeleton, joint dots,
- * angle arcs & floating degree pills, user annotations, and optional HUD export banner.
+ * Renders video/image source with exact contain/cover viewport math, camera framing guides,
+ * biomechanical reference lines, motion trails, status-coded stick skeleton, Spotlight/Focus Fix
+ * dimming, subject-lock reticle, joint dots, angle arcs & floating degree pills, user annotations,
+ * and optional HUD export banner.
  */
 
 import {
@@ -83,10 +84,11 @@ function normalizeSweep(diff) {
 }
 
 export class OverlayRenderer {
-  constructor(canvas) {
+  constructor(canvas, { isOffscreen = false } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.dpr = window.devicePixelRatio || 1;
+    this.isOffscreen = Boolean(isOffscreen);
+    this.dpr = this.isOffscreen ? 1 : (window.devicePixelRatio || 1);
     this.logicalWidth = canvas.clientWidth || canvas.width || 640;
     this.logicalHeight = canvas.clientHeight || canvas.height || 360;
     this.lastMirror = false;
@@ -103,9 +105,9 @@ export class OverlayRenderer {
   }
 
   /**
-   * Computes exact object-fit: contain viewport rectangle and stores lastViewport.
+   * Computes exact object-fit: contain or cover viewport rectangle and stores lastViewport.
    */
-  computeViewport(sourceWidth, sourceHeight, canvasWidth, canvasHeight) {
+  computeViewport(sourceWidth, sourceHeight, canvasWidth, canvasHeight, fitMode = 'contain') {
     const cw = Math.max(1, canvasWidth || this.logicalWidth || 1);
     const ch = Math.max(1, canvasHeight || this.logicalHeight || 1);
 
@@ -132,7 +134,19 @@ export class OverlayRenderer {
     let dw = cw;
     let dh = ch;
 
-    if (sourceAspect > canvasAspect) {
+    if (fitMode === 'cover') {
+      if (sourceAspect > canvasAspect) {
+        dh = ch;
+        dw = ch * sourceAspect;
+        dx = (cw - dw) / 2;
+        dy = 0;
+      } else {
+        dw = cw;
+        dh = cw / sourceAspect;
+        dx = 0;
+        dy = (ch - dh) / 2;
+      }
+    } else if (sourceAspect > canvasAspect) {
       dw = cw;
       dh = cw / sourceAspect;
       dx = 0;
@@ -160,7 +174,7 @@ export class OverlayRenderer {
 
   /**
    * Converts viewport client pointer coordinates (clientX, clientY) into normalized
-   * [0..1] video-space coordinates so annotations stay pinned to the video.
+   * [0..1] video-space coordinates so annotations and tap-to-lock stay pinned to the video.
    */
   screenToNormalized(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
@@ -204,6 +218,14 @@ export class OverlayRenderer {
    * Synchronizes canvas backing store dimensions with CSS size * DPR without flicker.
    */
   _syncCanvasSize() {
+    if (this.isOffscreen) {
+      this.dpr = 1;
+      this.logicalWidth = Math.max(1, this.canvas.width || 960);
+      this.logicalHeight = Math.max(1, this.canvas.height || 540);
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      return;
+    }
+
     const rect = this.canvas.getBoundingClientRect();
     const cssW = Math.max(
       1,
@@ -254,6 +276,10 @@ export class OverlayRenderer {
       mode: 'bowling',
       handedness: 'right',
       drawSource: true,
+      fitMode: 'contain',
+      highlightMetricId: null,
+      subjectLocked: false,
+      lockedCentroid: null,
       hudBanner: null,
       ...options,
     };
@@ -277,7 +303,7 @@ export class OverlayRenderer {
       source?.height ||
       ch;
 
-    const vp = this.computeViewport(srcW, srcH, cw, ch);
+    const vp = this.computeViewport(srcW, srcH, cw, ch, opts.fitMode);
 
     if (opts.drawSource) {
       ctx.fillStyle = '#090D16';
@@ -315,20 +341,21 @@ export class OverlayRenderer {
 
     // 3. Motion trails (wrist, head, etc.)
     if (opts.showTrail && trails) {
-      this._drawMotionTrails(ctx, trails, vp, opts.mirror);
+      this._drawMotionTrails(ctx, trails, vp, opts.mirror, Boolean(opts.highlightMetricId));
     }
 
-    // Build per-joint status map from analysis metrics
+    // Build per-joint status map and optional Spotlight/Focus Fix joint set
     const jointStatusMap = this._buildJointStatusMap(analysis);
+    const focusedJoints = this._buildFocusedJointSet(analysis, opts.highlightMetricId);
 
     // 4. Color-coded stick skeleton lines
     if (opts.showSkeleton && Array.isArray(landmarks) && landmarks.length > 0) {
-      this._drawSkeleton(ctx, landmarks, jointStatusMap, vp, opts.mirror);
+      this._drawSkeleton(ctx, landmarks, jointStatusMap, vp, opts.mirror, focusedJoints);
     }
 
     // 5. Joint dots
     if (opts.showDots && Array.isArray(landmarks) && landmarks.length > 0) {
-      this._drawJointDots(ctx, landmarks, jointStatusMap, vp, opts.mirror);
+      this._drawJointDots(ctx, landmarks, jointStatusMap, vp, opts.mirror, focusedJoints);
     }
 
     // 6. Angle arcs + crisp floating degree pills
@@ -338,7 +365,19 @@ export class OverlayRenderer {
       landmarks.length > 0 &&
       Array.isArray(analysis?.metrics)
     ) {
-      this._drawAngleOverlays(ctx, landmarks, analysis.metrics, vp, opts.mirror);
+      this._drawAngleOverlays(
+        ctx,
+        landmarks,
+        analysis.metrics,
+        vp,
+        opts.mirror,
+        opts.highlightMetricId
+      );
+    }
+
+    // 6b. Subject-lock reticle when user tapped an athlete to lock tracking
+    if (opts.subjectLocked && opts.lockedCentroid) {
+      this._drawSubjectLockReticle(ctx, opts.lockedCentroid, vp, opts.mirror);
     }
 
     // 7. User coaching annotations + active draft annotation
@@ -357,6 +396,30 @@ export class OverlayRenderer {
     if (opts.hudBanner) {
       this._drawHudBanner(ctx, opts.hudBanner, vp, opts);
     }
+  }
+
+  _buildFocusedJointSet(analysis, highlightMetricId) {
+    const set = new Set();
+    if (!highlightMetricId || !Array.isArray(analysis?.metrics)) return set;
+    const metric = analysis.metrics.find((m) => m && m.id === highlightMetricId);
+    if (!metric) return set;
+
+    if (Array.isArray(metric.joints)) {
+      for (const idx of metric.joints) {
+        if (typeof idx === 'number') set.add(idx);
+      }
+    }
+    const av = metric.angleVertex;
+    if (typeof av === 'number') {
+      set.add(av);
+    } else if (Array.isArray(av)) {
+      for (const idx of av) if (typeof idx === 'number') set.add(idx);
+    } else if (av && typeof av === 'object') {
+      for (const k of ['a', 'b', 'c', 'p1', 'vertex', 'v', 'p2', 'prev', 'next']) {
+        if (typeof av[k] === 'number') set.add(av[k]);
+      }
+    }
+    return set;
   }
 
   _buildJointStatusMap(analysis) {
@@ -401,6 +464,35 @@ export class OverlayRenderer {
     return map;
   }
 
+  _drawSubjectLockReticle(ctx, centroid, vp, mirror) {
+    const pt = this.normalizedToCanvas(centroid.x, centroid.y, mirror);
+    const r = Math.max(16, Math.min(26, Math.min(vp.dw, vp.dh) * 0.035));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(92, 225, 198, 0.88)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Crosshair ticks
+    const tick = 6;
+    ctx.beginPath();
+    ctx.moveTo(pt.x - r - tick, pt.y);
+    ctx.lineTo(pt.x - r + 2, pt.y);
+    ctx.moveTo(pt.x + r - 2, pt.y);
+    ctx.lineTo(pt.x + r + tick, pt.y);
+    ctx.moveTo(pt.x, pt.y - r - tick);
+    ctx.lineTo(pt.x, pt.y - r + 2);
+    ctx.moveTo(pt.x, pt.y + r - 2);
+    ctx.lineTo(pt.x, pt.y + r + tick);
+    ctx.stroke();
+
+    this._drawSmallTag(ctx, 'LOCKED', pt.x, pt.y - r - 12, '#5CE1C6');
+    ctx.restore();
+  }
+
   _drawCameraGuide(ctx, vp, opts) {
     const { dx, dy, dw, dh } = vp;
     if (dw < 40 || dh < 40) return;
@@ -418,7 +510,6 @@ export class OverlayRenderer {
 
     ctx.save();
 
-    // Subtle dashed framing box
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 1.25;
     ctx.setLineDash([6, 6]);
@@ -426,7 +517,6 @@ export class OverlayRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Crisp corner brackets
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.lineWidth = 2.25;
     ctx.lineCap = 'round';
@@ -444,7 +534,6 @@ export class OverlayRenderer {
       ctx.stroke();
     }
 
-    // Dashed pitch / crease horizontal reference line
     const creaseY = dy + dh * 0.87;
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
     ctx.lineWidth = 1.6;
@@ -454,7 +543,6 @@ export class OverlayRenderer {
     ctx.lineTo(dx + dw * 0.94, creaseY);
     ctx.stroke();
 
-    // Vertical center alignment line for front/back-on view
     if (isFrontOrBack) {
       const midX = dx + dw * 0.5;
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.62)';
@@ -467,7 +555,6 @@ export class OverlayRenderer {
     }
     ctx.setLineDash([]);
 
-    // Helper instruction pill
     const helperText = isFrontOrBack
       ? opts.sport === 'basketball'
         ? 'Front/Back-On: align center line with the hoop'
@@ -549,7 +636,6 @@ export class OverlayRenderer {
 
       const dash = guide.dashed === false ? [] : [6, 5];
 
-      // Dark halo for outdoor readability
       ctx.strokeStyle = 'rgba(10, 15, 28, 0.65)';
       ctx.lineWidth = 3.5;
       ctx.setLineDash(dash);
@@ -558,7 +644,6 @@ export class OverlayRenderer {
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
 
-      // Colored guide line
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.75;
       ctx.beginPath();
@@ -581,10 +666,14 @@ export class OverlayRenderer {
     const padX = 7;
     const h = 18;
     const w = textW + padX * 2;
-    const x = Math.max(this.lastViewport.dx + 6, Math.min(this.lastViewport.dx + this.lastViewport.dw - w - 6, cx - w / 2));
-    const y = Math.max(this.lastViewport.dy + 6, Math.min(this.lastViewport.dy + this.lastViewport.dh - h - 6, cy - h / 2));
+    const minX = Math.max(6, this.lastViewport.dx + 6);
+    const maxX = Math.min(this.logicalWidth - w - 6, this.lastViewport.dx + this.lastViewport.dw - w - 6);
+    const minY = Math.max(6, this.lastViewport.dy + 6);
+    const maxY = Math.min(this.logicalHeight - h - 6, this.lastViewport.dy + this.lastViewport.dh - h - 6);
+    const x = Math.max(minX, Math.min(maxX, cx - w / 2));
+    const y = Math.max(minY, Math.min(maxY, cy - h / 2));
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
     drawRoundedRect(ctx, x, y, w, h, 9);
     ctx.fill();
     ctx.strokeStyle = accentColor;
@@ -598,11 +687,12 @@ export class OverlayRenderer {
     ctx.restore();
   }
 
-  _drawMotionTrails(ctx, trails, vp, mirror) {
+  _drawMotionTrails(ctx, trails, vp, mirror, dimmed = false) {
     if (!trails || typeof trails !== 'object') return;
     const baseWidth = Math.max(2, Math.min(4.5, Math.min(vp.dw, vp.dh) * 0.006));
 
     ctx.save();
+    if (dimmed) ctx.globalAlpha = 0.25;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -616,7 +706,6 @@ export class OverlayRenderer {
         const curr = points[i];
         if (!prev || !curr) continue;
 
-        // Guard against tracking jumps across the frame
         const jumpDist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
         if (jumpDist > 0.35) continue;
 
@@ -633,7 +722,6 @@ export class OverlayRenderer {
         ctx.stroke();
       }
 
-      // Highlight latest trail tip
       const last = points[total - 1];
       if (last) {
         const tip = this.normalizedToCanvas(last.x, last.y, mirror);
@@ -647,8 +735,9 @@ export class OverlayRenderer {
     ctx.restore();
   }
 
-  _drawSkeleton(ctx, landmarks, jointStatusMap, vp, mirror) {
+  _drawSkeleton(ctx, landmarks, jointStatusMap, vp, mirror, focusedJoints = null) {
     const boneWidth = Math.max(2.6, Math.min(5.2, Math.min(vp.dw, vp.dh) * 0.0075));
+    const hasFocus = focusedJoints && focusedJoints.size > 0;
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -660,22 +749,33 @@ export class OverlayRenderer {
       const lmB = landmarks[j];
       if (!lmA || !lmB || !isVisible(lmA) || !isVisible(lmB)) continue;
 
+      const isFocusedBone = hasFocus && focusedJoints.has(i) && focusedJoints.has(j);
+      ctx.globalAlpha = hasFocus ? (isFocusedBone ? 1 : 0.24) : 1;
+
       const pA = this.normalizedToCanvas(lmA.x, lmA.y, mirror);
       const pB = this.normalizedToCanvas(lmB.x, lmB.y, mirror);
       const st = worstStatus(jointStatusMap.get(i), jointStatusMap.get(j));
       const color = statusColor(st);
+      const w = isFocusedBone ? boneWidth + 2.2 : boneWidth;
 
-      // Dark outer stroke for crisp contrast over grass/sky
+      if (isFocusedBone) {
+        ctx.strokeStyle = hexToRgba(color, 0.36);
+        ctx.lineWidth = w + 7;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
+      }
+
       ctx.strokeStyle = 'rgba(9, 13, 22, 0.78)';
-      ctx.lineWidth = boneWidth + 3.4;
+      ctx.lineWidth = w + 3.4;
       ctx.beginPath();
       ctx.moveTo(pA.x, pA.y);
       ctx.lineTo(pB.x, pB.y);
       ctx.stroke();
 
-      // Colored inner bone stroke
       ctx.strokeStyle = color;
-      ctx.lineWidth = boneWidth;
+      ctx.lineWidth = w;
       ctx.beginPath();
       ctx.moveTo(pA.x, pA.y);
       ctx.lineTo(pB.x, pB.y);
@@ -685,8 +785,9 @@ export class OverlayRenderer {
     ctx.restore();
   }
 
-  _drawJointDots(ctx, landmarks, jointStatusMap, vp, mirror) {
+  _drawJointDots(ctx, landmarks, jointStatusMap, vp, mirror, focusedJoints = null) {
     const dotRadius = Math.max(3.6, Math.min(6.2, Math.min(vp.dw, vp.dh) * 0.009));
+    const hasFocus = focusedJoints && focusedJoints.size > 0;
     const indices = new Set(Array.isArray(KEY_JOINT_INDICES) ? KEY_JOINT_INDICES : []);
     for (const idx of jointStatusMap.keys()) {
       indices.add(idx);
@@ -697,24 +798,31 @@ export class OverlayRenderer {
       const lm = landmarks[idx];
       if (!lm || !isVisible(lm)) continue;
 
+      const isFocused = hasFocus && focusedJoints.has(idx);
+      ctx.globalAlpha = hasFocus ? (isFocused ? 1 : 0.24) : 1;
+
       const pt = this.normalizedToCanvas(lm.x, lm.y, mirror);
       const st = jointStatusMap.get(idx);
       const coreColor = statusColor(st);
-      const r = st === 'fix' ? dotRadius + 1.1 : dotRadius;
+      const r = isFocused ? dotRadius + 2.1 : st === 'fix' ? dotRadius + 1.1 : dotRadius;
 
-      // Dark outer shadow ring
+      if (isFocused) {
+        ctx.fillStyle = hexToRgba(coreColor, 0.34);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r + 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.fillStyle = 'rgba(9, 13, 22, 0.88)';
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, r + 2.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Bright white border ring
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, r + 1.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // Status-colored core
       ctx.fillStyle = coreColor;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, r - 0.3, 0, Math.PI * 2);
@@ -738,7 +846,6 @@ export class OverlayRenderer {
       return null;
     };
 
-    // Case 1: angleVertex is an object { a, b, c } or { p1, vertex, p2 }
     if (av && typeof av === 'object' && !Array.isArray(av)) {
       const a = resolvePt(av.a ?? av.p1 ?? av.prev);
       const v = resolvePt(av.b ?? av.vertex ?? av.v);
@@ -747,7 +854,6 @@ export class OverlayRenderer {
       if (v) return { a: null, v, c: null };
     }
 
-    // Case 2: angleVertex is a 3-element array [a, v, c]
     if (Array.isArray(av) && av.length >= 3) {
       const a = resolvePt(av[0]);
       const v = resolvePt(av[1]);
@@ -755,7 +861,6 @@ export class OverlayRenderer {
       if (a && v && c) return { a, v, c };
     }
 
-    // Case 3: angleVertex is a single landmark index (vertex), check joints/angleRays for rays
     if (typeof av === 'number') {
       const v = resolvePt(av);
       if (!v) return null;
@@ -788,11 +893,12 @@ export class OverlayRenderer {
     return null;
   }
 
-  _drawAngleOverlays(ctx, landmarks, metrics, vp, mirror) {
+  _drawAngleOverlays(ctx, landmarks, metrics, vp, mirror, highlightMetricId = null) {
     const placedPills = [];
 
     for (const metric of metrics) {
       if (!metric || metric.angleVertex == null) continue;
+      const isDimmed = Boolean(highlightMetricId) && metric.id !== highlightMetricId;
       const triplet = this._extractMetricAngleTriplet(metric, landmarks);
       if (!triplet || !triplet.v) continue;
 
@@ -813,10 +919,10 @@ export class OverlayRenderer {
           const angC = Math.atan2(C.y - V.y, C.x - V.x);
           const sweep = normalizeSweep(angC - angA);
           const anticlockwise = sweep < 0;
-          const arcR = Math.max(16, Math.min(32, Math.min(lenA, lenC) * 0.36));
+          const arcR = Math.max(16, Math.min(34, Math.min(lenA, lenC) * 0.36));
 
           ctx.save();
-          // Translucent status wedge
+          ctx.globalAlpha = isDimmed ? 0.2 : 1;
           ctx.beginPath();
           ctx.moveTo(V.x, V.y);
           ctx.arc(V.x, V.y, arcR, angA, angA + sweep, anticlockwise);
@@ -824,11 +930,10 @@ export class OverlayRenderer {
           ctx.fillStyle = hexToRgba(color, 0.24);
           ctx.fill();
 
-          // Crisp arc stroke
           ctx.beginPath();
           ctx.arc(V.x, V.y, arcR, angA, angA + sweep, anticlockwise);
           ctx.strokeStyle = color;
-          ctx.lineWidth = 2.2;
+          ctx.lineWidth = highlightMetricId && !isDimmed ? 3 : 2.2;
           ctx.stroke();
           ctx.restore();
 
@@ -850,15 +955,16 @@ export class OverlayRenderer {
       if (!labelText) continue;
 
       const offsetDist = 34;
-      let px = V.x + Math.cos(labelAngle) * offsetDist;
-      let py = V.y + Math.sin(labelAngle) * offsetDist;
+      const px = V.x + Math.cos(labelAngle) * offsetDist;
+      const py = V.y + Math.sin(labelAngle) * offsetDist;
 
-      this._drawAnglePill(ctx, labelText, px, py, color, vp, placedPills);
+      this._drawAnglePill(ctx, labelText, px, py, color, vp, placedPills, isDimmed ? 0.22 : 1);
     }
   }
 
-  _drawAnglePill(ctx, text, targetX, targetY, color, vp, placedPills) {
+  _drawAnglePill(ctx, text, targetX, targetY, color, vp, placedPills, alpha = 1) {
     ctx.save();
+    ctx.globalAlpha = alpha;
     const fontSize = Math.max(11, Math.min(13, Math.round(Math.min(vp.dw, vp.dh) * 0.024)));
     ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
     const textW = ctx.measureText(text).width;
@@ -870,15 +976,13 @@ export class OverlayRenderer {
     let x = targetX - w / 2;
     let y = targetY - h / 2;
 
-    // Clamp within viewport
-    const minX = vp.dx + 6;
-    const maxX = vp.dx + vp.dw - w - 6;
-    const minY = vp.dy + 6;
-    const maxY = vp.dy + vp.dh - h - 6;
+    const minX = Math.max(6, vp.dx + 6);
+    const maxX = Math.min(this.logicalWidth - w - 6, vp.dx + vp.dw - w - 6);
+    const minY = Math.max(6, vp.dy + 6);
+    const maxY = Math.min(this.logicalHeight - h - 6, vp.dy + vp.dh - h - 6);
     x = Math.max(minX, Math.min(maxX, x));
     y = Math.max(minY, Math.min(maxY, y));
 
-    // Simple collision de-overlapping against previously drawn pills
     for (let attempt = 0; attempt < 5; attempt++) {
       const collides = placedPills.some(
         (b) => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + b.h + 4 && y + h + 4 > b.y
@@ -889,7 +993,6 @@ export class OverlayRenderer {
 
     placedPills.push({ x, y, w, h });
 
-    // Frosted dark badge
     ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
     drawRoundedRect(ctx, x, y, w, h, h / 2);
     ctx.fill();
@@ -898,13 +1001,11 @@ export class OverlayRenderer {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Colored status dot
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(x + padX + dotSize / 2, y + h / 2, dotSize / 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Degree text
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -1030,7 +1131,6 @@ export class OverlayRenderer {
         } else if (pts.length >= 3) {
           const [A, V, C] = pts;
 
-          // Draw 2 rays with dark contrast halo
           ctx.strokeStyle = 'rgba(9, 13, 22, 0.62)';
           ctx.lineWidth = strokeW + 2.2;
           ctx.beginPath();
@@ -1123,9 +1223,10 @@ export class OverlayRenderer {
 
     const leftW = ctx.measureText(leftText).width;
     const scoreW = scoreText ? ctx.measureText(scoreText).width + 20 : 0;
-    const totalW = Math.min(vp.dw - pad * 2, leftW + scoreW + (scoreText ? 34 : 24));
-    const x = vp.dx + pad;
-    const y = vp.dy + pad;
+    const maxBarW = Math.max(180, this.logicalWidth - pad * 2);
+    const totalW = Math.min(maxBarW, leftW + scoreW + (scoreText ? 34 : 24));
+    const x = Math.max(pad, vp.dx + pad);
+    const y = Math.max(pad, vp.dy + pad);
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
     drawRoundedRect(ctx, x, y, totalW, barH, barH / 2);

@@ -1,17 +1,21 @@
 /**
  * Volleyball biomechanics analysis engine — Attack/Spike, Jump Serve, Float Serve,
  * Forearm Pass (Bump), and Overhead Set.
+ * Uses 3D worldLandmarks when available + aspect-ratio-corrected 2D fallback
+ * and in-frame boundary guards.
  * Zero external dependencies.
  */
 
 import {
   LANDMARKS,
-  calcAngle,
+  calcJointAngle,
   calcSegmentTiltFromVertical,
   calcSegmentTiltFromHorizontal,
+  scaleLandmarksForAspect,
   midpoint,
   distance2D,
   isVisible,
+  isInFrame,
   clamp,
   SportRegistry,
 } from '../biomechanics-core.js';
@@ -23,10 +27,11 @@ function mergeStatus(a, b) {
   return (STATUS_SEVERITY[b] || 0) > (STATUS_SEVERITY[a] || 0) ? b : a;
 }
 
-function getPt(landmarks, idx) {
+function getPt(landmarks, idx, rawLandmarks = null) {
   if (!Array.isArray(landmarks)) return null;
   const pt = landmarks[idx];
-  return isVisible(pt) ? pt : null;
+  const rawPt = Array.isArray(rawLandmarks) ? rawLandmarks[idx] : pt;
+  return isInFrame(rawPt) && isVisible(pt) ? pt : null;
 }
 
 function getVolleyballIndices(handedness) {
@@ -65,9 +70,9 @@ function getVolleyballIndices(handedness) {
   };
 }
 
-function computeJumpLiftPct(landmarks, idx, history, bodyH) {
-  const la = getPt(landmarks, idx.leadAnkle);
-  const ta = getPt(landmarks, idx.trailAnkle);
+function computeJumpLiftPct(rawLandmarks, idx, history, bodyH) {
+  const la = getPt(rawLandmarks, idx.leadAnkle, rawLandmarks);
+  const ta = getPt(rawLandmarks, idx.trailAnkle, rawLandmarks);
   const curY = la && ta ? Math.max(la.y, ta.y) : (la || ta)?.y;
   if (!Number.isFinite(curY) || !Number.isFinite(bodyH) || bodyH < 0.1) return 0;
 
@@ -78,9 +83,9 @@ function computeJumpLiftPct(landmarks, idx, history, bodyH) {
       if (!Array.isArray(lm)) continue;
       const rla = lm[idx.leadAnkle];
       const rta = lm[idx.trailAnkle];
-      const ay = isVisible(rla) && isVisible(rta)
+      const ay = isInFrame(rla) && isInFrame(rta)
         ? Math.max(rla.y, rta.y)
-        : isVisible(rla) ? rla.y : isVisible(rta) ? rta.y : null;
+        : isInFrame(rla) ? rla.y : isInFrame(rta) ? rta.y : null;
       if (Number.isFinite(ay) && ay > baselineY) baselineY = ay;
     }
   }
@@ -106,36 +111,54 @@ function computeOverallScore(metrics) {
 }
 
 function analyzeSpikeFrame(landmarks, options) {
-  const { subMode = 'spike', handedness = 'right', cameraAngle = 'side', history = [] } = options;
+  const {
+    subMode = 'spike',
+    handedness = 'right',
+    cameraAngle = 'side',
+    history = [],
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getVolleyballIndices(handedness);
   const isFloat = subMode === 'floatserve';
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
 
-  const hSh = getPt(landmarks, idx.hitShoulder);
-  const hEl = getPt(landmarks, idx.hitElbow);
-  const hWr = getPt(landmarks, idx.hitWrist);
-  const gSh = getPt(landmarks, idx.guideShoulder);
-  const gWr = getPt(landmarks, idx.guideWrist);
-  const lHip = getPt(landmarks, idx.leadHip);
-  const lKnee = getPt(landmarks, idx.leadKnee);
-  const lAnkle = getPt(landmarks, idx.leadAnkle);
-  const tHip = getPt(landmarks, idx.trailHip);
-  const tKnee = getPt(landmarks, idx.trailKnee);
-  const tAnkle = getPt(landmarks, idx.trailAnkle);
-  const nose = getPt(landmarks, LANDMARKS.NOSE);
+  const hSh = getPt(scaled, idx.hitShoulder, landmarks);
+  const hEl = getPt(scaled, idx.hitElbow, landmarks);
+  const hWr = getPt(scaled, idx.hitWrist, landmarks);
+  const gSh = getPt(scaled, idx.guideShoulder, landmarks);
+  const gWr = getPt(scaled, idx.guideWrist, landmarks);
+  const lHip = getPt(scaled, idx.leadHip, landmarks);
+  const lAnkle = getPt(scaled, idx.leadAnkle, landmarks);
+  const tHip = getPt(scaled, idx.trailHip, landmarks);
+  const tAnkle = getPt(scaled, idx.trailAnkle, landmarks);
+  const nose = getPt(scaled, LANDMARKS.NOSE, landmarks);
+
+  const rawHSh = getPt(landmarks, idx.hitShoulder, landmarks);
+  const rawGSh = getPt(landmarks, idx.guideShoulder, landmarks);
+  const rawLHip = getPt(landmarks, idx.leadHip, landmarks);
+  const rawTHip = getPt(landmarks, idx.trailHip, landmarks);
+  const rawShMid = rawHSh && rawGSh ? midpoint(rawHSh, rawGSh) : (rawHSh || rawGSh);
+  const rawHipMid = rawLHip && rawTHip ? midpoint(rawLHip, rawTHip) : (rawLHip || rawTHip);
 
   const shMid = hSh && gSh ? midpoint(hSh, gSh) : (hSh || gSh);
   const hipMid = lHip && tHip ? midpoint(lHip, tHip) : (lHip || tHip);
   const ankleMid = lAnkle && tAnkle ? midpoint(lAnkle, tAnkle) : (lAnkle || tAnkle);
   const torsoH = shMid && hipMid ? Math.max(0.08, distance2D(shMid, hipMid)) : 0.21;
-  const bodyH = nose && ankleMid ? Math.max(0.35, Math.abs(ankleMid.y - nose.y) * 1.12) : torsoH * 3.1;
+  const bodyH = nose && ankleMid ? Math.max(0.32, Math.abs(ankleMid.y - nose.y) * 1.12) : torsoH * 3.1;
 
-  const elbowAngle = calcAngle(hSh, hEl, hWr);
-  const shoulderAbd = lHip && hSh && hEl ? calcAngle(lHip, hSh, hEl) : null;
-  const leadKnee = calcAngle(lHip, lKnee, lAnkle);
-  const trailKnee = calcAngle(tHip, tKnee, tAnkle);
-  const kneeAngle = Number.isFinite(leadKnee) && Number.isFinite(trailKnee)
-    ? (leadKnee + trailKnee) * 0.5
-    : (leadKnee ?? trailKnee);
+  const elbowRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.hitShoulder, idx.hitElbow, idx.hitWrist);
+  const shAbdRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.leadHip, idx.hitShoulder, idx.hitElbow);
+  const leadKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.leadHip, idx.leadKnee, idx.leadAnkle);
+  const trailKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.trailHip, idx.trailKnee, idx.trailAnkle);
+
+  const elbowAngle = elbowRes.angle;
+  const shoulderAbd = shAbdRes.angle;
+  const kneeAngle = Number.isFinite(leadKneeRes.angle) && Number.isFinite(trailKneeRes.angle)
+    ? (leadKneeRes.angle + trailKneeRes.angle) * 0.5
+    : (leadKneeRes.angle ?? trailKneeRes.angle);
+  const has3D = elbowRes.source === '3D' || shAbdRes.source === '3D' || leadKneeRes.source === '3D';
+
   const jumpLiftPct = computeJumpLiftPct(landmarks, idx, history, bodyH);
   const reachPct = hWr && ankleMid ? clamp(Math.round(((ankleMid.y - hWr.y) / bodyH) * 100), 40, 165) : null;
 
@@ -217,11 +240,12 @@ function analyzeSpikeFrame(landmarks, options) {
       displayValue: `${Math.round(elbowAngle)}°`,
       targetText,
       status,
+      source: elbowRes.source,
       summary,
       fix,
       drill: 'Wall Bow-and-Arrow Reps: Practice 20 slow-to-fast high elbow draws finishing against a wall high overhead.',
       joints: [idx.hitShoulder, idx.hitElbow, idx.hitWrist],
-      angleVertex: [idx.hitShoulder, idx.hitElbow, idx.hitWrist],
+      angleVertex: idx.hitElbow,
     });
     recJoints([idx.hitShoulder, idx.hitElbow, idx.hitWrist], status);
   }
@@ -258,11 +282,12 @@ function analyzeSpikeFrame(landmarks, options) {
       displayValue: `${Math.round(shoulderAbd)}°`,
       targetText: '90°–150° high line',
       status,
+      source: shAbdRes.source,
       summary,
       fix,
       drill: 'High-Elbow Band Pulls: 2×12 external rotations with elbow pinned at 90° shoulder height.',
       joints: [idx.leadHip, idx.hitShoulder, idx.hitElbow],
-      angleVertex: [idx.leadHip, idx.hitShoulder, idx.hitElbow],
+      angleVertex: idx.hitShoulder,
     });
     recJoints([idx.hitShoulder], status);
   }
@@ -342,11 +367,12 @@ function analyzeSpikeFrame(landmarks, options) {
       displayValue: `${Math.round(kneeAngle)}°`,
       targetText: '105°–135° load',
       status,
+      source: leadKneeRes.source || trailKneeRes.source,
       summary,
       fix,
       drill: 'Penultimate Block Jumps: 3×6 explosive 2-step block jumps focusing on a fast heel-toe plant.',
       joints: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
-      angleVertex: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
+      angleVertex: idx.leadKnee,
     });
     recJoints([idx.leadHip, idx.leadKnee, idx.leadAnkle], status);
   }
@@ -389,14 +415,16 @@ function analyzeSpikeFrame(landmarks, options) {
       angleVertex: null,
     });
 
-    guides.push({
-      x: (shMid.x + hipMid.x) * 0.5,
-      y1: Math.max(0.08, shMid.y - 0.08),
-      y2: Math.min(0.92, hipMid.y + 0.16),
-      status,
-      dashed: true,
-      label: 'Jump Axis',
-    });
+    if (rawShMid && rawHipMid) {
+      guides.push({
+        x: (rawShMid.x + rawHipMid.x) * 0.5,
+        y1: Math.max(0.08, rawShMid.y - 0.08),
+        y2: Math.min(0.92, rawHipMid.y + 0.16),
+        status,
+        dashed: true,
+        label: 'Jump Axis',
+      });
+    }
   }
 
   /* 6. Guide-Arm Pull Tracking */
@@ -427,6 +455,7 @@ function analyzeSpikeFrame(landmarks, options) {
   const { overallScore, overallStatus } = computeOverallScore(metrics);
   return {
     phase,
+    measurementMode: has3D ? '3D' : '2D',
     overallScore,
     overallStatus,
     metrics,
@@ -441,42 +470,50 @@ function analyzeSpikeFrame(landmarks, options) {
 }
 
 function analyzePassFrame(landmarks, options) {
-  const { subMode = 'forearm', handedness = 'right' } = options;
+  const {
+    subMode = 'forearm',
+    handedness = 'right',
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getVolleyballIndices(handedness);
   const isSet = subMode === 'set';
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
 
-  const hSh = getPt(landmarks, idx.hitShoulder);
-  const hEl = getPt(landmarks, idx.hitElbow);
-  const hWr = getPt(landmarks, idx.hitWrist);
-  const gSh = getPt(landmarks, idx.guideShoulder);
-  const gEl = getPt(landmarks, idx.guideElbow);
-  const gWr = getPt(landmarks, idx.guideWrist);
-  const lHip = getPt(landmarks, idx.leadHip);
-  const lKnee = getPt(landmarks, idx.leadKnee);
-  const lAnkle = getPt(landmarks, idx.leadAnkle);
-  const tHip = getPt(landmarks, idx.trailHip);
-  const tKnee = getPt(landmarks, idx.trailKnee);
-  const tAnkle = getPt(landmarks, idx.trailAnkle);
-  const nose = getPt(landmarks, LANDMARKS.NOSE);
+  const hSh = getPt(scaled, idx.hitShoulder, landmarks);
+  const hWr = getPt(scaled, idx.hitWrist, landmarks);
+  const gSh = getPt(scaled, idx.guideShoulder, landmarks);
+  const lHip = getPt(scaled, idx.leadHip, landmarks);
+  const tHip = getPt(scaled, idx.trailHip, landmarks);
+  const nose = getPt(scaled, LANDMARKS.NOSE, landmarks);
+
+  const rawHSh = getPt(landmarks, idx.hitShoulder, landmarks);
+  const rawHWr = getPt(landmarks, idx.hitWrist, landmarks);
 
   const shMid = hSh && gSh ? midpoint(hSh, gSh) : (hSh || gSh);
   const hipMid = lHip && tHip ? midpoint(lHip, tHip) : (lHip || tHip);
-  const rElbow = calcAngle(hSh, hEl, hWr);
-  const lElbow = calcAngle(gSh, gEl, gWr);
-  const armElbow = Number.isFinite(rElbow) && Number.isFinite(lElbow) ? (rElbow + lElbow) * 0.5 : (rElbow ?? lElbow);
-  const lKneeDeg = calcAngle(lHip, lKnee, lAnkle);
-  const tKneeDeg = calcAngle(tHip, tKnee, tAnkle);
-  const kneeAngle = Number.isFinite(lKneeDeg) && Number.isFinite(tKneeDeg) ? (lKneeDeg + tKneeDeg) * 0.5 : (lKneeDeg ?? tKneeDeg);
+
+  const rElbowRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.hitShoulder, idx.hitElbow, idx.hitWrist);
+  const lElbowRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.guideShoulder, idx.guideElbow, idx.guideWrist);
+  const lKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.leadHip, idx.leadKnee, idx.leadAnkle);
+  const tKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.trailHip, idx.trailKnee, idx.trailAnkle);
+
+  const armElbow = Number.isFinite(rElbowRes.angle) && Number.isFinite(lElbowRes.angle)
+    ? (rElbowRes.angle + lElbowRes.angle) * 0.5
+    : (rElbowRes.angle ?? lElbowRes.angle);
+  const kneeAngle = Number.isFinite(lKneeRes.angle) && Number.isFinite(tKneeRes.angle)
+    ? (lKneeRes.angle + tKneeRes.angle) * 0.5
+    : (lKneeRes.angle ?? tKneeRes.angle);
+  const has3D = rElbowRes.source === '3D' || lKneeRes.source === '3D';
 
   const metrics = [];
   const jointStatuses = {};
   const guides = [];
   const recJoints = (js, st) => js.forEach((j) => { if (typeof j === 'number') jointStatuses[j] = mergeStatus(jointStatuses[j], st); });
 
-  let phase = isSet ? 'Set Window' : 'Frozen Platform';
+  const phase = isSet ? 'Set Window' : 'Frozen Platform';
 
   if (isSet) {
-    /* Overhead Set checks */
     if (hWr && nose) {
       const aboveForehead = hWr.y < nose.y;
       const status = aboveForehead ? 'good' : 'fix';
@@ -508,17 +545,17 @@ function analyzePassFrame(landmarks, options) {
         displayValue: `${Math.round(armElbow)}°`,
         targetText: '95°–160° smooth',
         status,
+        source: rElbowRes.source || lElbowRes.source,
         summary: status === 'good'
           ? `Responsive setting elbow arc (${Math.round(armElbow)}°) transferring leg energy smoothly into the ball.`
           : `Elbow angle looks slightly tight or locked (${Math.round(armElbow)}°); let elbows cushion softly then finish tall.`,
         fix: 'Finish with arms extending smoothly toward your target — like holding a big beach ball.',
         drill: 'Cushion-and-Push Partner Sets: Alternate soft low-catch sets and high tempo extensions.',
         joints: [idx.hitShoulder, idx.hitElbow, idx.hitWrist],
-        angleVertex: [idx.hitShoulder, idx.hitElbow, idx.hitWrist],
+        angleVertex: idx.hitElbow,
       });
     }
   } else {
-    /* Forearm Pass (Bump) checks */
     if (Number.isFinite(armElbow)) {
       const status = armElbow >= 164 ? 'good' : armElbow >= 150 ? 'watch' : 'fix';
       metrics.push({
@@ -529,6 +566,7 @@ function analyzePassFrame(landmarks, options) {
         displayValue: `${Math.round(armElbow)}°`,
         targetText: '165°–180° locked',
         status,
+        source: rElbowRes.source || lElbowRes.source,
         summary: status === 'good'
           ? `Straight, flat rebound platform (${Math.round(armElbow)}°) giving predictable ball control.`
           : status === 'watch'
@@ -537,7 +575,7 @@ function analyzePassFrame(landmarks, options) {
         fix: 'Press your thumbs downward toward the floor and shrug shoulders forward to lock both elbows straight.',
         drill: 'Silent Wall Passes: Pass 25 balls off a wall focusing on zero elbow bend and quiet shoulders.',
         joints: [idx.hitShoulder, idx.hitElbow, idx.hitWrist],
-        angleVertex: [idx.hitShoulder, idx.hitElbow, idx.hitWrist],
+        angleVertex: idx.hitElbow,
       });
       recJoints([idx.hitElbow, idx.guideElbow], status);
     }
@@ -563,11 +601,12 @@ function analyzePassFrame(landmarks, options) {
         joints: [idx.hitShoulder, idx.hitWrist],
         angleVertex: null,
       });
-      guides.push({ p1: hSh, p2: hWr, status, dashed: false, label: `Platform ${platAngle}°` });
+      if (rawHSh && rawHWr) {
+        guides.push({ p1: rawHSh, p2: rawHWr, status, dashed: false, label: `Platform ${platAngle}°` });
+      }
     }
   }
 
-  /* Lower-body absorption & balance */
   if (Number.isFinite(kneeAngle)) {
     const status = kneeAngle >= 102 && kneeAngle <= 138 ? 'good' : kneeAngle <= 152 ? 'watch' : 'fix';
     metrics.push({
@@ -578,13 +617,14 @@ function analyzePassFrame(landmarks, options) {
       displayValue: `${Math.round(kneeAngle)}°`,
       targetText: '105°–135° athletic',
       status,
+      source: lKneeRes.source || tKneeRes.source,
       summary: status === 'good'
         ? `Athletic, ready knee bend (${Math.round(kneeAngle)}°) ready to absorb hard serves or push off cleanly.`
         : `Legs are slightly too upright (${Math.round(kneeAngle)}°); get lower so your legs guide the ball instead of arm swing.`,
       fix: 'Stay on the balls of your feet with knees bent and hips low behind the ball.',
       drill: 'Low-Hold Freeze: Hold a 120° base for 2 seconds after every single pass/set rep.',
       joints: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
-      angleVertex: [idx.leadHip, idx.leadKnee, idx.leadAnkle],
+      angleVertex: idx.leadKnee,
     });
     recJoints([idx.leadKnee, idx.trailKnee], status);
   }
@@ -611,7 +651,16 @@ function analyzePassFrame(landmarks, options) {
   }
 
   const { overallScore, overallStatus } = computeOverallScore(metrics);
-  return { phase, overallScore, overallStatus, metrics, jointStatuses, guides, telemetry: {} };
+  return {
+    phase,
+    measurementMode: has3D ? '3D' : '2D',
+    overallScore,
+    overallStatus,
+    metrics,
+    jointStatuses,
+    guides,
+    telemetry: {},
+  };
 }
 
 function summarizeVolleyballSession(frameRecords, options = {}) {
@@ -665,10 +714,12 @@ function summarizeVolleyballSession(frameRecords, options = {}) {
     const worstE = entries.reduce((a, b) => ((STATUS_SEVERITY[b.metric.status] || 0) > (STATUS_SEVERITY[a.metric.status] || 0) ? b : a), entries[0]);
     if (worstE.metric.status === 'fix' || worstE.metric.status === 'watch') {
       topFixes.push({
+        metricId: worstE.metric.id,
         name: worstE.metric.name,
         worstValue: worstE.metric.displayValue,
         targetText: worstE.metric.targetText,
         status: worstE.metric.status,
+        time: Math.round(worstE.time * 100) / 100,
         fix: worstE.metric.fix,
         summary: worstE.metric.summary,
         drill: worstE.metric.drill,
@@ -733,6 +784,8 @@ export const VOLLEYBALL_SPORT = {
       handedness: options.handedness || 'right',
       cameraAngle: options.cameraAngle || 'side',
       history: options.history,
+      aspectRatio: options.aspectRatio || 1,
+      worldLandmarks: options.worldLandmarks || null,
     };
     return normalized.mode === 'pass'
       ? analyzePassFrame(landmarks, normalized)

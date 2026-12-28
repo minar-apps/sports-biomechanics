@@ -1,6 +1,7 @@
 /**
  * FormLab — Video, Camera, Drawing, Export & Session Storage Tools
- * Provides CameraManager, DrawingController, ClipExporter, and SessionStore.
+ * Provides CameraManager, DrawingController, ClipExporter (strict 9:16 & 16:9),
+ * and SessionStore.
  */
 
 import { calcAngle } from './biomechanics-core.js';
@@ -54,8 +55,16 @@ function truncateText(ctx, text, maxWidth) {
 function getStatusColor(status) {
   if (status === 'fix') return '#EF4444';
   if (status === 'watch') return '#F59E0B';
-  if (status === 'good') return '#22C55E';
-  return '#0A84FF';
+  if (status === 'good') return '#5CE1C6';
+  return '#38BDF8';
+}
+
+function sanitizeSlug(str, fallback = 'formlab') {
+  const clean = String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return clean || fallback;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -115,7 +124,6 @@ export class CameraManager {
         break;
       } catch (err) {
         lastError = err;
-        // Do not retry if the user explicitly denied camera permissions
         if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
           throw err;
         }
@@ -215,7 +223,7 @@ export class DrawingController {
     this.onChange = typeof onChange === 'function' ? onChange : null;
 
     this.tool = 'none';
-    this.color = '#FF3B30';
+    this.color = '#5CE1C6';
     this.annotations = [];
     this.draft = null;
     this.anglePoints = [];
@@ -268,7 +276,6 @@ export class DrawingController {
     e.preventDefault();
     const pt = this.renderer.screenToNormalized(e.clientX, e.clientY);
 
-    // 3-click / 3-tap custom angle protractor
     if (this.tool === 'angle') {
       this.anglePoints.push(pt);
       if (this.anglePoints.length < 3) {
@@ -293,7 +300,6 @@ export class DrawingController {
       return;
     }
 
-    // Drag-based tools: pen, line, circle
     this.activePointerId = e.pointerId;
     try {
       this.canvas.setPointerCapture(e.pointerId);
@@ -329,7 +335,6 @@ export class DrawingController {
   _handlePointerMove(e) {
     if (this.destroyed || this.tool === 'none') return;
 
-    // Live rubber-band preview for 3-tap angle tool
     if (this.tool === 'angle') {
       if (this.anglePoints.length === 1 || this.anglePoints.length === 2) {
         const pt = this.renderer.screenToNormalized(e.clientX, e.clientY);
@@ -482,45 +487,96 @@ export class DrawingController {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  3. ClipExporter                                                           */
+/*  3. ClipExporter (Strict 9:16 & 16:9 Export Support)                       */
 /* -------------------------------------------------------------------------- */
 
 export const ClipExporter = {
   /**
-   * Exports a high-resolution PNG combining the current annotated canvas frame
-   * with a clean Apple-style coaching footer strip.
+   * Creates an offscreen export canvas locked strictly to 9:16 (720×1280) or 16:9 (1280×720).
+   */
+  createExportCanvas(format = '16:9') {
+    const resolved = format === '9:16' ? '9:16' : '16:9';
+    const width = resolved === '9:16' ? 720 : 1280;
+    const height = resolved === '9:16' ? 1280 : 720;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return { canvas, width, height, format: resolved };
+  },
+
+  /**
+   * Exports a high-resolution PNG strictly at 9:16 (1080×1920) or 16:9 (1920×1080)
+   * combining the annotated canvas frame with a sleek docked Regent Tactile HUD card.
    */
   exportSnapshotPNG(canvas, analysis = null, meta = {}) {
     const srcW = Math.max(1, canvas.width || 960);
     const srcH = Math.max(1, canvas.height || 540);
-    const outW = Math.max(960, srcW);
-    const scale = outW / srcW;
-    const frameH = Math.round(srcH * scale);
+    const resolvedFormat =
+      meta.exportFormat === '9:16' || meta.exportFormat === '16:9'
+        ? meta.exportFormat
+        : srcH > srcW
+        ? '9:16'
+        : '16:9';
 
-    const footerH = Math.round(Math.max(188, outW * 0.19));
+    const outW = resolvedFormat === '9:16' ? 1080 : 1920;
+    const outH = resolvedFormat === '9:16' ? 1920 : 1080;
+
     const offscreen = document.createElement('canvas');
     offscreen.width = outW;
-    offscreen.height = frameH + footerH;
+    offscreen.height = outH;
 
     const ctx = offscreen.getContext('2d');
-    const pad = Math.round(outW * 0.028);
+    const pad = Math.round(outW * 0.032);
 
-    // Draw annotated video frame
+    // Fill dark obsidian backdrop and fit annotated frame cleanly
     ctx.fillStyle = '#090D16';
-    ctx.fillRect(0, 0, outW, frameH);
-    ctx.drawImage(canvas, 0, 0, outW, frameH);
+    ctx.fillRect(0, 0, outW, outH);
 
-    // Apple-style clean light coaching footer strip
-    const fy = frameH;
-    ctx.fillStyle = '#F5F5F7';
-    ctx.fillRect(0, fy, outW, footerH);
+    const srcAspect = srcW / srcH;
+    const dstAspect = outW / outH;
+    let drawW = outW;
+    let drawH = outH;
+    let drawX = 0;
+    let drawY = 0;
 
-    // Hairline divider
-    ctx.fillStyle = '#D2D2D7';
-    ctx.fillRect(0, fy, outW, 1);
+    if (meta.fitMode === 'cover') {
+      if (srcAspect > dstAspect) {
+        drawH = outH;
+        drawW = outH * srcAspect;
+        drawX = (outW - drawW) / 2;
+      } else {
+        drawW = outW;
+        drawH = outW / srcAspect;
+        drawY = (outH - drawH) / 2;
+      }
+    } else if (srcAspect > dstAspect) {
+      drawW = outW;
+      drawH = outW / srcAspect;
+      drawY = (outH - drawH) / 2;
+    } else {
+      drawH = outH;
+      drawW = outH * srcAspect;
+      drawX = (outW - drawW) / 2;
+    }
 
-    const title = meta.title || 'FormLab Cricket Biomechanics';
-    const modeLabel = (meta.mode || analysis?.mode || 'Cricket')
+    ctx.drawImage(canvas, drawX, drawY, drawW, drawH);
+
+    // Bottom vignette gradient so the docked coaching HUD reads crisply over any background
+    const hudH = resolvedFormat === '9:16' ? 370 : 230;
+    const hudY = outH - hudH;
+    const grad = ctx.createLinearGradient(0, hudY - 90, 0, outH);
+    grad.addColorStop(0, 'rgba(9, 13, 22, 0)');
+    grad.addColorStop(0.28, 'rgba(11, 15, 22, 0.86)');
+    grad.addColorStop(1, 'rgba(9, 13, 22, 0.96)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, hudY - 90, outW, hudH + 90);
+
+    const sportSlug = sanitizeSlug(meta.sport || analysis?.sport || 'formlab', 'formlab');
+    const sportName =
+      meta.sportName ||
+      (sportSlug.charAt(0).toUpperCase() + sportSlug.slice(1));
+    const title = meta.title || `FormLab ${sportName} Biomechanics`;
+    const modeLabel = (meta.mode || analysis?.mode || sportName)
       .toString()
       .replace(/^\w/, (c) => c.toUpperCase());
     const subModeLabel = meta.subMode ? ` · ${meta.subMode}` : '';
@@ -530,6 +586,7 @@ export const ClipExporter = {
     const subtitleParts = [
       `${playerLabel}${modeLabel}${subModeLabel}`,
       phaseLabel,
+      resolvedFormat,
       new Date().toLocaleDateString(),
     ].filter(Boolean);
     const subtitle = subtitleParts.join(' · ');
@@ -537,6 +594,8 @@ export const ClipExporter = {
     const score =
       typeof analysis?.score === 'number'
         ? Math.round(analysis.score)
+        : typeof analysis?.overallScore === 'number'
+        ? Math.round(analysis.overallScore)
         : typeof meta.score === 'number'
         ? Math.round(meta.score)
         : null;
@@ -545,42 +604,42 @@ export const ClipExporter = {
       meta.overallStatus ||
       (score != null ? (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix') : 'neutral');
 
-    // Header row inside footer
-    const titleSize = Math.round(Math.max(20, outW * 0.022));
-    const subSize = Math.round(Math.max(13, outW * 0.0135));
-    const headerTop = fy + Math.round(footerH * 0.12);
+    // Header row inside HUD
+    const titleSize = resolvedFormat === '9:16' ? 30 : 28;
+    const subSize = resolvedFormat === '9:16' ? 18 : 16;
+    const headerTop = hudY + 18;
 
-    ctx.fillStyle = '#1D1D1F';
+    ctx.fillStyle = '#F8FAFC';
     ctx.font = `700 ${titleSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(truncateText(ctx, title, outW - pad * 2 - 150), pad, headerTop);
+    ctx.fillText(truncateText(ctx, title, outW - pad * 2 - 170), pad, headerTop);
 
-    ctx.fillStyle = '#6E6E73';
+    ctx.fillStyle = '#94A3B8';
     ctx.font = `500 ${subSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
     ctx.fillText(
-      truncateText(ctx, subtitle, outW - pad * 2 - 150),
+      truncateText(ctx, subtitle, outW - pad * 2 - 170),
       pad,
-      headerTop + titleSize + 5
+      headerTop + titleSize + 6
     );
 
     // Score badge on top-right
     if (score !== null) {
-      const badgeW = Math.round(Math.max(108, outW * 0.11));
-      const badgeH = Math.round(Math.max(42, footerH * 0.24));
+      const badgeW = 148;
+      const badgeH = 54;
       const badgeX = outW - pad - badgeW;
       const badgeY = headerTop;
       const badgeColor = getStatusColor(overallStatus);
 
-      ctx.fillStyle = '#FFFFFF';
-      drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 12);
+      ctx.fillStyle = 'rgba(21, 25, 31, 0.92)';
+      drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 14);
       ctx.fill();
       ctx.strokeStyle = badgeColor;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
       ctx.fillStyle = badgeColor;
-      ctx.font = `700 ${Math.round(badgeH * 0.44)}px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
+      ctx.font = `800 24px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${score}/100`, badgeX + badgeW / 2, badgeY + badgeH / 2 + 1);
@@ -592,91 +651,128 @@ export const ClipExporter = {
     metrics.sort((a, b) => (rank[a?.status] ?? 3) - (rank[b?.status] ?? 3));
     const topMetrics = metrics.slice(0, 3);
 
-    const cardTop = headerTop + titleSize + subSize + 18;
-    const cardH = Math.max(66, fy + footerH - cardTop - Math.round(footerH * 0.1));
-    const gap = Math.round(outW * 0.014);
-    const cols = Math.max(1, topMetrics.length);
-    const cardW = (outW - pad * 2 - gap * (cols - 1)) / cols;
+    const cardTop = headerTop + titleSize + subSize + 24;
+    const cardBottom = outH - 22;
+    const availH = Math.max(76, cardBottom - cardTop);
 
     if (topMetrics.length > 0) {
-      topMetrics.forEach((m, idx) => {
-        const cx = pad + idx * (cardW + gap);
-        const cy = cardTop;
-        const stColor = getStatusColor(m.status);
+      if (resolvedFormat === '9:16') {
+        // Stack 3 sleek horizontal rows inside 9:16 portrait HUD
+        const rowGap = 12;
+        const rowH = (availH - rowGap * (topMetrics.length - 1)) / topMetrics.length;
+        topMetrics.forEach((m, idx) => {
+          const cx = pad;
+          const cy = cardTop + idx * (rowH + rowGap);
+          const cw = outW - pad * 2;
+          const stColor = getStatusColor(m.status);
 
-        ctx.fillStyle = '#FFFFFF';
-        drawRoundedRect(ctx, cx, cy, cardW, cardH, 12);
-        ctx.fill();
-        ctx.strokeStyle = '#E5E5EA';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+          ctx.fillStyle = 'rgba(21, 25, 31, 0.92)';
+          drawRoundedRect(ctx, cx, cy, cw, rowH, 14);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
 
-        // Status dot
-        ctx.fillStyle = stColor;
-        ctx.beginPath();
-        ctx.arc(cx + 14, cy + 19, 4.5, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = stColor;
+          ctx.beginPath();
+          ctx.arc(cx + 20, cy + 24, 6, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Metric value on top-right of card
-        const valText =
-          typeof m.displayValue === 'string' && m.displayValue
-            ? m.displayValue
-            : typeof m.value === 'number' && Number.isFinite(m.value)
-            ? `${Math.round(m.value)}${m.unit != null ? m.unit : '°'}`
-            : '—';
+          const valText =
+            typeof m.displayValue === 'string' && m.displayValue
+              ? m.displayValue
+              : typeof m.value === 'number' && Number.isFinite(m.value)
+              ? `${Math.round(m.value)}${m.unit != null ? m.unit : '°'}`
+              : '—';
 
-        const valSize = Math.round(Math.max(14, outW * 0.0155));
-        ctx.font = `700 ${valSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
-        ctx.fillStyle = '#1D1D1F';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(valText, cx + cardW - 12, cy + 19);
+          ctx.font = `800 22px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
+          ctx.fillStyle = '#F8FAFC';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(valText, cx + cw - 18, cy + 24);
 
-        // Metric label
-        const valWidth = ctx.measureText(valText).width;
-        const labelSize = Math.round(Math.max(12, outW * 0.013));
-        ctx.font = `600 ${labelSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
-        ctx.fillStyle = '#1D1D1F';
-        ctx.textAlign = 'left';
-        ctx.fillText(
-          truncateText(ctx, m.label || m.name || m.id || 'Metric', cardW - valWidth - 42),
-          cx + 25,
-          cy + 19
-        );
+          const valWidth = ctx.measureText(valText).width;
+          ctx.font = `700 19px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
+          ctx.fillStyle = '#F8FAFC';
+          ctx.textAlign = 'left';
+          ctx.fillText(
+            truncateText(ctx, m.label || m.name || m.id || 'Metric', cw - valWidth - 60),
+            cx + 36,
+            cy + 24
+          );
 
-        // Coaching fix / feedback note
-        const note =
-          m.fix || m.cue || m.tip || m.advice || m.feedback || m.note || (m.ideal ? `Target: ${m.ideal}` : '');
-        const noteSize = Math.round(Math.max(11, outW * 0.0115));
-        ctx.font = `400 ${noteSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
-        ctx.fillStyle = '#6E6E73';
-        ctx.textBaseline = 'top';
-        ctx.fillText(
-          truncateText(ctx, note || 'Within tracked biomechanical corridor.', cardW - 24),
-          cx + 12,
-          cy + 36
-        );
-      });
-    } else {
-      ctx.fillStyle = '#FFFFFF';
-      drawRoundedRect(ctx, pad, cardTop, outW - pad * 2, cardH, 12);
-      ctx.fill();
-      ctx.strokeStyle = '#E5E5EA';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+          const note =
+            m.fix || m.cue || m.summary || (m.targetText ? `Target: ${m.targetText}` : '');
+          ctx.font = `400 15px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
+          ctx.fillStyle = '#94A3B8';
+          ctx.textBaseline = 'top';
+          ctx.fillText(
+            truncateText(ctx, note || 'Within tracked biomechanical corridor.', cw - 36),
+            cx + 18,
+            cy + 44
+          );
+        });
+      } else {
+        // 3 side-by-side columns inside 16:9 landscape HUD
+        const gap = 18;
+        const cols = Math.max(1, topMetrics.length);
+        const cardW = (outW - pad * 2 - gap * (cols - 1)) / cols;
+        topMetrics.forEach((m, idx) => {
+          const cx = pad + idx * (cardW + gap);
+          const cy = cardTop;
+          const stColor = getStatusColor(m.status);
 
-      ctx.fillStyle = '#6E6E73';
-      ctx.font = `500 ${subSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(
-        'Annotated frame captured with FormLab Biomechanics.',
-        pad + 16,
-        cardTop + cardH / 2
-      );
+          ctx.fillStyle = 'rgba(21, 25, 31, 0.92)';
+          drawRoundedRect(ctx, cx, cy, cardW, availH, 14);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.fillStyle = stColor;
+          ctx.beginPath();
+          ctx.arc(cx + 18, cy + 26, 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          const valText =
+            typeof m.displayValue === 'string' && m.displayValue
+              ? m.displayValue
+              : typeof m.value === 'number' && Number.isFinite(m.value)
+              ? `${Math.round(m.value)}${m.unit != null ? m.unit : '°'}`
+              : '—';
+
+          ctx.font = `800 22px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`;
+          ctx.fillStyle = '#F8FAFC';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(valText, cx + cardW - 16, cy + 26);
+
+          const valWidth = ctx.measureText(valText).width;
+          ctx.font = `700 18px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
+          ctx.fillStyle = '#F8FAFC';
+          ctx.textAlign = 'left';
+          ctx.fillText(
+            truncateText(ctx, m.label || m.name || m.id || 'Metric', cardW - valWidth - 54),
+            cx + 34,
+            cy + 26
+          );
+
+          const note =
+            m.fix || m.cue || m.summary || (m.targetText ? `Target: ${m.targetText}` : '');
+          ctx.font = `400 15px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;
+          ctx.fillStyle = '#94A3B8';
+          ctx.textBaseline = 'top';
+          ctx.fillText(
+            truncateText(ctx, note || 'Within tracked biomechanical corridor.', cardW - 32),
+            cx + 16,
+            cy + 50
+          );
+        });
+      }
     }
 
-    const filename = `formlab-cricket-snapshot-${formatFileTimestamp()}.png`;
+    const fmtSlug = resolvedFormat.replace(':', 'x');
+    const filename = `formlab-${sportSlug}-${fmtSlug}-snapshot-${formatFileTimestamp()}.png`;
     const dataUrl = offscreen.toDataURL('image/png');
     const blob = dataUrlToBlob(dataUrl);
 
@@ -684,13 +780,16 @@ export const ClipExporter = {
       ClipExporter.downloadBlob(blob, filename);
     }
 
-    return { blob, dataUrl, filename };
+    return { blob, dataUrl, filename, width: outW, height: outH, format: resolvedFormat };
   },
 
   /**
    * Records the annotated canvas at 30fps using the best supported MediaRecorder MIME type.
    */
-  startCanvasRecording(canvas, { fps = 30, videoBitsPerSecond = 4_000_000 } = {}) {
+  startCanvasRecording(
+    canvas,
+    { fps = 30, videoBitsPerSecond = 4_500_000, sport = 'formlab', exportFormat = '16:9' } = {}
+  ) {
     if (typeof MediaRecorder === 'undefined') {
       throw new Error('Video recording (MediaRecorder) is not supported in this browser.');
     }
@@ -705,8 +804,9 @@ export const ClipExporter = {
       'video/webm',
     ];
     const mimeType =
-      candidates.find((t) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(t)) ||
-      '';
+      candidates.find(
+        (t) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(t)
+      ) || '';
 
     const stream = canvas.captureStream(fps);
     const options = mimeType
@@ -725,9 +825,12 @@ export const ClipExporter = {
     recorder.start(250);
 
     let stopPromise = null;
+    const sportSlug = sanitizeSlug(sport, 'formlab');
+    const fmtSlug = (exportFormat === '9:16' ? '9x16' : '16x9');
 
     return {
       mimeType: recorder.mimeType || mimeType || 'video/webm',
+      exportFormat: exportFormat === '9:16' ? '9:16' : '16:9',
       isRecording: () => recorder.state === 'recording',
       stop: () => {
         if (stopPromise) return stopPromise;
@@ -744,7 +847,7 @@ export const ClipExporter = {
             const ext = resolvedMime.includes('mp4') ? 'mp4' : 'webm';
             const blob = new Blob(chunks, { type: resolvedMime });
             const url = URL.createObjectURL(blob);
-            const filename = `formlab-cricket-clip-${formatFileTimestamp()}.${ext}`;
+            const filename = `formlab-${sportSlug}-${fmtSlug}-clip-${formatFileTimestamp()}.${ext}`;
             resolve({ blob, url, filename, mimeType: resolvedMime });
           };
 
@@ -782,7 +885,7 @@ export const ClipExporter = {
     }, 1000);
   },
 
-  async shareOrDownload(blob, filename, title = 'FormLab Cricket Analysis') {
+  async shareOrDownload(blob, filename, title = 'FormLab Biomechanics Analysis') {
     if (
       typeof navigator !== 'undefined' &&
       typeof navigator.share === 'function' &&
@@ -800,7 +903,6 @@ export const ClipExporter = {
         if (err && err.name === 'AbortError') {
           return { shared: false, downloaded: false, cancelled: true };
         }
-        // Fall through to direct download on unsupported share errors
       }
     }
 
@@ -900,7 +1002,6 @@ export class SessionStore {
     try {
       localStorage.setItem(FALLBACK_KEY, JSON.stringify(list));
     } catch (err) {
-      // If quota exceeded due to thumbnails, trim oldest items and retry once
       if (list.length > 1) {
         try {
           localStorage.setItem(FALLBACK_KEY, JSON.stringify(list.slice(0, Math.max(1, list.length - 5))));

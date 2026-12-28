@@ -1,16 +1,20 @@
 /**
  * Soccer biomechanics analysis engine — Instep Power Drive, Curled / Finesse Shot,
  * Dead-Ball Free Kick, Side-Foot Pass, and First-Touch Cushion.
+ * Uses 3D worldLandmarks when available + aspect-ratio-corrected 2D fallback
+ * and in-frame boundary guards.
  * Zero external dependencies.
  */
 
 import {
   LANDMARKS,
-  calcAngle,
+  calcJointAngle,
   calcSegmentTiltFromVertical,
   calcSegmentTiltFromHorizontal,
+  scaleLandmarksForAspect,
   midpoint,
   isVisible,
+  isInFrame,
   clamp,
   SportRegistry,
 } from '../biomechanics-core.js';
@@ -22,10 +26,11 @@ function mergeStatus(a, b) {
   return (STATUS_SEVERITY[b] || 0) > (STATUS_SEVERITY[a] || 0) ? b : a;
 }
 
-function getPt(landmarks, idx) {
+function getPt(landmarks, idx, rawLandmarks = null) {
   if (!Array.isArray(landmarks)) return null;
   const pt = landmarks[idx];
-  return isVisible(pt) ? pt : null;
+  const rawPt = Array.isArray(rawLandmarks) ? rawLandmarks[idx] : pt;
+  return isInFrame(rawPt) && isVisible(pt) ? pt : null;
 }
 
 function getSoccerIndices(handedness) {
@@ -62,10 +67,10 @@ function getSoccerIndices(handedness) {
   };
 }
 
-function inferFacing(landmarks, idx) {
-  const nose = getPt(landmarks, LANDMARKS.NOSE);
-  const le = getPt(landmarks, LANDMARKS.LEFT_EAR);
-  const re = getPt(landmarks, LANDMARKS.RIGHT_EAR);
+function inferFacing(scaled, raw) {
+  const nose = getPt(scaled, LANDMARKS.NOSE, raw);
+  const le = getPt(scaled, LANDMARKS.LEFT_EAR, raw);
+  const re = getPt(scaled, LANDMARKS.RIGHT_EAR, raw);
   if (nose && (le || re)) {
     const earX = le && re ? (le.x + re.x) * 0.5 : (le || re).x;
     if (Math.abs(nose.x - earX) > 0.008) return nose.x >= earX ? 1 : -1;
@@ -92,29 +97,44 @@ function computeOverallScore(metrics) {
 }
 
 function analyzeShootingFrame(landmarks, options) {
-  const { subMode = 'instep', handedness = 'right', cameraAngle = 'side', history = [] } = options;
+  const {
+    subMode = 'instep',
+    handedness = 'right',
+    history = [],
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getSoccerIndices(handedness);
   const isFinesse = subMode === 'finesse';
-  const facing = inferFacing(landmarks, idx);
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
+  const facing = inferFacing(scaled, landmarks);
 
-  const kHip = getPt(landmarks, idx.kickHip);
-  const kKnee = getPt(landmarks, idx.kickKnee);
-  const kAnkle = getPt(landmarks, idx.kickAnkle);
-  const pHip = getPt(landmarks, idx.plantHip);
-  const pKnee = getPt(landmarks, idx.plantKnee);
-  const pAnkle = getPt(landmarks, idx.plantAnkle);
-  const bSh = getPt(landmarks, idx.balShoulder);
-  const kSh = getPt(landmarks, idx.kickShoulder);
-  const bWr = getPt(landmarks, idx.balWrist);
+  const kHip = getPt(scaled, idx.kickHip, landmarks);
+  const kAnkle = getPt(scaled, idx.kickAnkle, landmarks);
+  const pHip = getPt(scaled, idx.plantHip, landmarks);
+  const pKnee = getPt(scaled, idx.plantKnee, landmarks);
+  const bSh = getPt(scaled, idx.balShoulder, landmarks);
+  const kSh = getPt(scaled, idx.kickShoulder, landmarks);
+  const bWr = getPt(scaled, idx.balWrist, landmarks);
+
+  const rawBSh = getPt(landmarks, idx.balShoulder, landmarks);
+  const rawKSh = getPt(landmarks, idx.kickShoulder, landmarks);
+  const rawPHip = getPt(landmarks, idx.plantHip, landmarks);
+  const rawKHip = getPt(landmarks, idx.kickHip, landmarks);
+  const rawShMid = rawBSh && rawKSh ? midpoint(rawBSh, rawKSh) : (rawBSh || rawKSh);
+  const rawHipMid = rawPHip && rawKHip ? midpoint(rawPHip, rawKHip) : (rawPHip || rawKHip);
 
   const shMid = bSh && kSh ? midpoint(bSh, kSh) : (bSh || kSh);
   const hipMid = pHip && kHip ? midpoint(pHip, kHip) : (pHip || kHip);
 
-  const plantKneeDeg = calcAngle(pHip, pKnee, pAnkle);
-  const kickKneeDeg = calcAngle(kHip, kKnee, kAnkle);
+  const plantKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.plantHip, idx.plantKnee, idx.plantAnkle);
+  const kickKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.kickHip, idx.kickKnee, idx.kickAnkle);
+  const plantKneeDeg = plantKneeRes.angle;
+  const kickKneeDeg = kickKneeRes.angle;
+  const has3D = plantKneeRes.source === '3D' || kickKneeRes.source === '3D';
+
   const signedTorsoLean = shMid && hipMid ? (calcSegmentTiltFromVertical(shMid, hipMid) || 0) * facing : 0;
 
-  // Detect shooting phase using kicking ankle position relative to hip
   let phase = 'Approach';
   const ankleBehind = kAnkle && kHip ? (kAnkle.x - kHip.x) * facing < -0.04 : false;
   const ankleAhead = kAnkle && kHip ? (kAnkle.x - kHip.x) * facing > 0.05 : false;
@@ -146,6 +166,7 @@ function analyzeShootingFrame(landmarks, options) {
       displayValue: `${Math.round(plantKneeDeg)}°`,
       targetText: '130°–152° braced',
       status,
+      source: plantKneeRes.source,
       summary: status === 'good'
         ? `Strong, shock-absorbing plant knee (${Math.round(plantKneeDeg)}°) anchoring 2–3× body weight for a clean hip whip.`
         : status === 'watch'
@@ -154,12 +175,12 @@ function analyzeShootingFrame(landmarks, options) {
       fix: 'Plant your support foot 5–10 cm beside the ball with a soft 140° knee flex pointing at the target.',
       drill: 'Freeze-Plant Approach: 3-step run-up, plant beside a stationary ball and hold balance for 2 seconds before kicking.',
       joints: [idx.plantHip, idx.plantKnee, idx.plantAnkle],
-      angleVertex: [idx.plantHip, idx.plantKnee, idx.plantAnkle],
+      angleVertex: idx.plantKnee,
     });
     recJoints([idx.plantHip, idx.plantKnee, idx.plantAnkle], status);
   }
 
-  /* 2. Kicking-Leg Whip (Backswing -> Contact Knee Extension) */
+  /* 2. Kicking-Leg Whip */
   if (Number.isFinite(kickKneeDeg)) {
     let status = 'good';
     let targetText = '≤ 98° load · 130°–150° strike';
@@ -207,16 +228,17 @@ function analyzeShootingFrame(landmarks, options) {
       displayValue: `${Math.round(kickKneeDeg)}°`,
       targetText,
       status,
+      source: kickKneeRes.source,
       summary,
       fix,
       drill: 'Hip-Snap Wall Kicks: 15 quick-whip strikes from 6 yds focusing on heel-to-glute backswing and locked laces.',
       joints: [idx.kickHip, idx.kickKnee, idx.kickAnkle],
-      angleVertex: [idx.kickHip, idx.kickKnee, idx.kickAnkle],
+      angleVertex: idx.kickKnee,
     });
     recJoints([idx.kickHip, idx.kickKnee, idx.kickAnkle], status);
   }
 
-  /* 3. Torso Lean (Chest Over Ball for Power vs Open Lean-Away for Finesse) */
+  /* 3. Torso Lean */
   if (shMid && hipMid) {
     const leanRounded = Math.round(signedTorsoLean);
     const minGood = isFinesse ? -12 : 4;
@@ -251,7 +273,16 @@ function analyzeShootingFrame(landmarks, options) {
       joints: [idx.kickShoulder, idx.kickHip],
       angleVertex: null,
     });
-    guides.push({ x: shMid.x, y1: Math.max(0.08, shMid.y - 0.06), y2: Math.min(0.92, hipMid.y + 0.14), status, dashed: true, label: `Lean ${leanRounded >= 0 ? '+' : ''}${leanRounded}°` });
+    if (rawShMid && rawHipMid) {
+      guides.push({
+        x: rawShMid.x,
+        y1: Math.max(0.08, rawShMid.y - 0.06),
+        y2: Math.min(0.92, rawHipMid.y + 0.14),
+        status,
+        dashed: true,
+        label: `Lean ${leanRounded >= 0 ? '+' : ''}${leanRounded}°`,
+      });
+    }
   }
 
   /* 4. Non-Kicking Balance Arm Counter-Rotation */
@@ -305,6 +336,7 @@ function analyzeShootingFrame(landmarks, options) {
   const { overallScore, overallStatus } = computeOverallScore(metrics);
   return {
     phase,
+    measurementMode: has3D ? '3D' : '2D',
     overallScore,
     overallStatus,
     metrics,
@@ -319,24 +351,30 @@ function analyzeShootingFrame(landmarks, options) {
 }
 
 function analyzePassingFrame(landmarks, options) {
-  const { subMode = 'sidefoot', handedness = 'right' } = options;
+  const {
+    subMode = 'sidefoot',
+    handedness = 'right',
+    aspectRatio = 1,
+    worldLandmarks = null,
+  } = options;
   const idx = getSoccerIndices(handedness);
   const isCushion = subMode === 'firsttouch';
-  const facing = inferFacing(landmarks, idx);
+  const scaled = scaleLandmarksForAspect(landmarks, aspectRatio);
+  const facing = inferFacing(scaled, landmarks);
 
-  const kHip = getPt(landmarks, idx.kickHip);
-  const kKnee = getPt(landmarks, idx.kickKnee);
-  const kAnkle = getPt(landmarks, idx.kickAnkle);
-  const pHip = getPt(landmarks, idx.plantHip);
-  const pKnee = getPt(landmarks, idx.plantKnee);
-  const pAnkle = getPt(landmarks, idx.plantAnkle);
-  const bSh = getPt(landmarks, idx.balShoulder);
-  const kSh = getPt(landmarks, idx.kickShoulder);
+  const kHip = getPt(scaled, idx.kickHip, landmarks);
+  const pHip = getPt(scaled, idx.plantHip, landmarks);
+  const bSh = getPt(scaled, idx.balShoulder, landmarks);
+  const kSh = getPt(scaled, idx.kickShoulder, landmarks);
   const shMid = bSh && kSh ? midpoint(bSh, kSh) : (bSh || kSh);
   const hipMid = pHip && kHip ? midpoint(pHip, kHip) : (pHip || kHip);
 
-  const plantKneeDeg = calcAngle(pHip, pKnee, pAnkle);
-  const kickKneeDeg = calcAngle(kHip, kKnee, kAnkle);
+  const plantKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.plantHip, idx.plantKnee, idx.plantAnkle);
+  const kickKneeRes = calcJointAngle(landmarks, scaled, worldLandmarks, idx.kickHip, idx.kickKnee, idx.kickAnkle);
+  const plantKneeDeg = plantKneeRes.angle;
+  const kickKneeDeg = kickKneeRes.angle;
+  const has3D = plantKneeRes.source === '3D' || kickKneeRes.source === '3D';
+
   const leanDeg = shMid && hipMid ? Math.round((calcSegmentTiltFromVertical(shMid, hipMid) || 0) * facing) : 0;
 
   const metrics = [];
@@ -356,13 +394,14 @@ function analyzePassingFrame(landmarks, options) {
       displayValue: `${Math.round(plantKneeDeg)}°`,
       targetText: '132°–158° balanced',
       status,
+      source: plantKneeRes.source,
       summary: status === 'good'
         ? `Solid support base (${Math.round(plantKneeDeg)}°), pointing accurately toward your target lane.`
         : `Plant leg looks slightly stiff or collapsed (${Math.round(plantKneeDeg)}°).`,
       fix: 'Keep your support foot steady beside the ball with toes aimed straight down the passing lane.',
       drill: 'One-Touch Wall Rhythm: 40 crisp side-foot passes keeping your plant foot soft and quiet.',
       joints: [idx.plantHip, idx.plantKnee, idx.plantAnkle],
-      angleVertex: [idx.plantHip, idx.plantKnee, idx.plantAnkle],
+      angleVertex: idx.plantKnee,
     });
     recJoints([idx.plantKnee], status);
   }
@@ -377,13 +416,14 @@ function analyzePassingFrame(landmarks, options) {
       displayValue: `${Math.round(kickKneeDeg)}°`,
       targetText: '115°–152° smooth',
       status,
+      source: kickKneeRes.source,
       summary: isCushion
         ? 'Withdraw the receiving foot softly on contact to kill pace and set up your next action.'
         : `Controlled side-foot swing (${Math.round(kickKneeDeg)}°) keeping the ball flat across the grass.`,
       fix: isCushion ? 'Let the ball bounce off a relaxed ankle as your knee gently absorbs backward.' : 'Lock your ankle at 90° and push smoothly through the equator of the ball.',
       drill: 'Gate First Touch: Receive 20 driven passes and cushion each ball within 1 yard into the next passing lane.',
       joints: [idx.kickHip, idx.kickKnee, idx.kickAnkle],
-      angleVertex: [idx.kickHip, idx.kickKnee, idx.kickAnkle],
+      angleVertex: idx.kickKnee,
     });
     recJoints([idx.kickKnee], status);
   }
@@ -407,7 +447,16 @@ function analyzePassingFrame(landmarks, options) {
   });
 
   const { overallScore, overallStatus } = computeOverallScore(metrics);
-  return { phase, overallScore, overallStatus, metrics, jointStatuses, guides, telemetry: { plantKneeDeg: Number.isFinite(plantKneeDeg) ? Math.round(plantKneeDeg) : null, torsoLeanDeg: leanDeg } };
+  return {
+    phase,
+    measurementMode: has3D ? '3D' : '2D',
+    overallScore,
+    overallStatus,
+    metrics,
+    jointStatuses,
+    guides,
+    telemetry: { plantKneeDeg: Number.isFinite(plantKneeDeg) ? Math.round(plantKneeDeg) : null, torsoLeanDeg: leanDeg },
+  };
 }
 
 function summarizeSoccerSession(frameRecords, options = {}) {
@@ -459,10 +508,12 @@ function summarizeSoccerSession(frameRecords, options = {}) {
     const worstE = entries.reduce((a, b) => ((STATUS_SEVERITY[b.metric.status] || 0) > (STATUS_SEVERITY[a.metric.status] || 0) ? b : a), entries[0]);
     if (worstE.metric.status === 'fix' || worstE.metric.status === 'watch') {
       topFixes.push({
+        metricId: worstE.metric.id,
         name: worstE.metric.name,
         worstValue: worstE.metric.displayValue,
         targetText: worstE.metric.targetText,
         status: worstE.metric.status,
+        time: Math.round(worstE.time * 100) / 100,
         fix: worstE.metric.fix,
         summary: worstE.metric.summary,
         drill: worstE.metric.drill,
@@ -527,6 +578,8 @@ export const SOCCER_SPORT = {
       handedness: options.handedness || 'right',
       cameraAngle: options.cameraAngle || 'side',
       history: options.history,
+      aspectRatio: options.aspectRatio || 1,
+      worldLandmarks: options.worldLandmarks || null,
     };
     return normalized.mode === 'passing'
       ? analyzePassingFrame(landmarks, normalized)

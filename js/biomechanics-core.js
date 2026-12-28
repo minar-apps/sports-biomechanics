@@ -1,6 +1,7 @@
 /**
  * Core biomechanics math, MediaPipe Pose landmark definitions,
- * landmark smoothing, and extensible sport registry.
+ * aspect-ratio geometry normalization, 3D world-landmark angle math,
+ * adaptive One-Euro landmark filtering, and extensible sport registry.
  * Zero external dependencies.
  */
 
@@ -101,6 +102,40 @@ export function isVisible(lm, threshold = 0.35) {
 }
 
 /**
+ * Check whether a normalized [0..1] landmark is both visible and genuinely inside
+ * the video frame (guards against MediaPipe hallucinating off-screen cropped limbs).
+ */
+export function isInFrame(lm, margin = 0.015, threshold = 0.35) {
+  if (!isVisible(lm, threshold)) return false;
+  return (
+    lm.x >= margin &&
+    lm.x <= 1 - margin &&
+    lm.y >= margin &&
+    lm.y <= 1 - margin
+  );
+}
+
+/**
+ * Scale normalized [0..1] landmarks into isotropic 2D coordinates using the source
+ * video's aspect ratio (width / height).
+ * Prevents ±15–30° angle distortion and 44–78% stride ratio error on 16:9 and 9:16 clips.
+ */
+export function scaleLandmarksForAspect(landmarks, aspectRatio = 1) {
+  if (!Array.isArray(landmarks)) return landmarks;
+  const ar = Number.isFinite(aspectRatio) && aspectRatio > 0.1 && aspectRatio < 10 ? aspectRatio : 1;
+  if (Math.abs(ar - 1) < 1e-4) return landmarks;
+  return landmarks.map((lm) => {
+    if (!lm || !Number.isFinite(lm.x) || !Number.isFinite(lm.y)) return lm;
+    return {
+      x: lm.x * ar,
+      y: lm.y,
+      z: Number.isFinite(lm.z) ? lm.z * ar : 0,
+      visibility: lm.visibility,
+    };
+  });
+}
+
+/**
  * Compute Euclidean 2D distance between two landmarks.
  */
 export function distance2D(a, b) {
@@ -132,8 +167,8 @@ export function midpoint(a, b) {
 }
 
 /**
- * Compute the interior angle in degrees (0..180) at vertex b formed by points a-b-c.
- * Returns null if any point is missing or a segment has zero length.
+ * Compute the interior 2D angle in degrees (0..180) at vertex b formed by points a-b-c.
+ * Pass aspect-scaled landmarks for true geometric angles.
  */
 export function calcAngle(a, b, c) {
   if (!a || !b || !c) return null;
@@ -154,6 +189,75 @@ export function calcAngle(a, b, c) {
 
   const cosTheta = clamp((bax * bcx + bay * bcy) / (magBA * magBC), -1, 1);
   return Math.acos(cosTheta) * (180 / Math.PI);
+}
+
+/**
+ * Compute the interior 3D angle in degrees (0..180) at vertex b formed by 3D points a-b-c.
+ * Ideal for MediaPipe worldLandmarks (metric 3D hip-centered coordinates, perspective-invariant).
+ */
+export function calcAngle3D(a, b, c) {
+  if (!a || !b || !c) return null;
+  if (!Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(a.z) ||
+      !Number.isFinite(b.x) || !Number.isFinite(b.y) || !Number.isFinite(b.z) ||
+      !Number.isFinite(c.x) || !Number.isFinite(c.y) || !Number.isFinite(c.z)) {
+    return null;
+  }
+
+  const bax = a.x - b.x;
+  const bay = a.y - b.y;
+  const baz = a.z - b.z;
+  const bcx = c.x - b.x;
+  const bcy = c.y - b.y;
+  const bcz = c.z - b.z;
+
+  const magBA = Math.hypot(bax, bay, baz);
+  const magBC = Math.hypot(bcx, bcy, bcz);
+  if (magBA < 1e-6 || magBC < 1e-6) return null;
+
+  const cosTheta = clamp((bax * bcx + bay * bcy + baz * bcz) / (magBA * magBC), -1, 1);
+  return Math.acos(cosTheta) * (180 / Math.PI);
+}
+
+/**
+ * Compute an interior joint angle preferring 3D worldLandmarks when available and
+ * falling back to aspect-corrected 2D landmarks, while enforcing visibility and
+ * optional in-frame bounds on the raw normalized 2D landmarks.
+ */
+export function calcJointAngle(
+  raw2D,
+  scaled2D,
+  worldLandmarks,
+  aIdx,
+  bIdx,
+  cIdx,
+  { minVisibility = 0.35, requireInFrame = true, margin = 0.015 } = {}
+) {
+  if (!Array.isArray(raw2D) || !Array.isArray(scaled2D)) {
+    return { angle: null, source: null };
+  }
+  const check = requireInFrame
+    ? (lm) => isInFrame(lm, margin, minVisibility)
+    : (lm) => isVisible(lm, minVisibility);
+
+  const ra = raw2D[aIdx];
+  const rb = raw2D[bIdx];
+  const rc = raw2D[cIdx];
+  if (!check(ra) || !check(rb) || !check(rc)) {
+    return { angle: null, source: null };
+  }
+
+  if (Array.isArray(worldLandmarks) && worldLandmarks.length > Math.max(aIdx, bIdx, cIdx)) {
+    const wa = worldLandmarks[aIdx];
+    const wb = worldLandmarks[bIdx];
+    const wc = worldLandmarks[cIdx];
+    const ang3D = calcAngle3D(wa, wb, wc);
+    if (ang3D !== null) {
+      return { angle: ang3D, source: '3D' };
+    }
+  }
+
+  const ang2D = calcAngle(scaled2D[aIdx], scaled2D[bIdx], scaled2D[cIdx]);
+  return { angle: ang2D, source: ang2D !== null ? '2D' : null };
 }
 
 /**
@@ -196,55 +300,121 @@ export function calcSegmentTiltFromHorizontal(a, b) {
 }
 
 /**
- * Exponential moving average smoother for 33-landmark pose arrays.
+ * 1D One-Euro low-pass filter (Casiez et al., CHI 2012).
+ * Adapts cutoff frequency to velocity: steady when slow (eliminates jitter),
+ * responsive when fast (eliminates lag on bowling arms, spikes, kicks, shots).
  */
-export class LandmarkSmoother {
-  constructor(alpha = 0.45) {
-    this.alpha = clamp(alpha, 0.05, 1);
-    this._prev = null;
+class OneEuro1D {
+  constructor(minCutoff = 1.2, beta = 0.035, dCutoff = 1.0) {
+    this.minCutoff = minCutoff;
+    this.beta = beta;
+    this.dCutoff = dCutoff;
+    this._xPrev = null;
+    this._dxPrev = 0;
   }
 
-  smooth(landmarks) {
+  _alpha(cutoff, dt) {
+    const tau = 1 / (2 * Math.PI * cutoff);
+    return 1 / (1 + tau / dt);
+  }
+
+  filter(x, dt) {
+    if (!Number.isFinite(x)) return this._xPrev;
+    if (this._xPrev === null || !Number.isFinite(dt) || dt <= 0) {
+      this._xPrev = x;
+      this._dxPrev = 0;
+      return x;
+    }
+    const dx = (x - this._xPrev) / dt;
+    const aD = this._alpha(this.dCutoff, dt);
+    const dxHat = aD * dx + (1 - aD) * this._dxPrev;
+
+    const cutoff = this.minCutoff + this.beta * Math.abs(dxHat);
+    const aX = this._alpha(cutoff, dt);
+    const xHat = aX * x + (1 - aX) * this._xPrev;
+
+    this._xPrev = xHat;
+    this._dxPrev = dxHat;
+    return xHat;
+  }
+
+  reset() {
+    this._xPrev = null;
+    this._dxPrev = 0;
+  }
+}
+
+/**
+ * Adaptive One-Euro smoother for 33-landmark pose arrays (2D or 3D).
+ */
+export class OneEuroLandmarkFilter {
+  constructor({ minCutoff = 1.2, beta = 0.035, dCutoff = 1.0 } = {}) {
+    this.minCutoff = minCutoff;
+    this.beta = beta;
+    this.dCutoff = dCutoff;
+    this._filters = null;
+    this._lastTsMs = null;
+  }
+
+  smooth(landmarks, timestampMs = null) {
     if (!Array.isArray(landmarks) || landmarks.length === 0) {
       return landmarks;
     }
 
-    if (!this._prev || this._prev.length !== landmarks.length) {
-      this._prev = landmarks.map((lm) => (lm ? {
-        x: lm.x,
-        y: lm.y,
-        z: Number.isFinite(lm.z) ? lm.z : 0,
-        visibility: lm.visibility === undefined || lm.visibility === null ? 1 : lm.visibility,
-      } : null));
-      return this._prev.map((lm) => (lm ? { ...lm } : null));
+    const nowMs = Number.isFinite(timestampMs) ? timestampMs : performance.now();
+    let dt = 1 / 30;
+    if (this._lastTsMs !== null) {
+      const diffSec = (nowMs - this._lastTsMs) / 1000;
+      // If seeking or large gap (>0.5s), reset filter state so we don't smear across cuts
+      if (diffSec <= 0 || diffSec > 0.5) {
+        this._filters = null;
+      } else {
+        dt = clamp(diffSec, 1 / 240, 0.25);
+      }
+    }
+    this._lastTsMs = nowMs;
+
+    if (!this._filters || this._filters.length !== landmarks.length) {
+      this._filters = landmarks.map(() => ({
+        x: new OneEuro1D(this.minCutoff, this.beta, this.dCutoff),
+        y: new OneEuro1D(this.minCutoff, this.beta, this.dCutoff),
+        z: new OneEuro1D(this.minCutoff, this.beta, this.dCutoff),
+        vis: new OneEuro1D(1.5, 0.01, 1.0),
+      }));
     }
 
-    const a = this.alpha;
-    const inv = 1 - a;
-    const next = landmarks.map((lm, i) => {
-      const prev = this._prev[i];
+    return landmarks.map((lm, i) => {
       if (!lm || !Number.isFinite(lm.x) || !Number.isFinite(lm.y)) {
-        return prev ? { ...prev } : null;
+        return null;
       }
+      const f = this._filters[i];
       const z = Number.isFinite(lm.z) ? lm.z : 0;
       const vis = lm.visibility === undefined || lm.visibility === null ? 1 : lm.visibility;
-      if (!prev) {
-        return { x: lm.x, y: lm.y, z, visibility: vis };
-      }
       return {
-        x: prev.x * inv + lm.x * a,
-        y: prev.y * inv + lm.y * a,
-        z: prev.z * inv + z * a,
-        visibility: prev.visibility * inv + vis * a,
+        x: f.x.filter(lm.x, dt),
+        y: f.y.filter(lm.y, dt),
+        z: f.z.filter(z, dt),
+        visibility: clamp(f.vis.filter(vis, dt), 0, 1),
       };
     });
-
-    this._prev = next;
-    return next.map((lm) => (lm ? { ...lm } : null));
   }
 
   reset() {
-    this._prev = null;
+    this._filters = null;
+    this._lastTsMs = null;
+  }
+}
+
+/**
+ * Backward-compatible LandmarkSmoother powered by OneEuroLandmarkFilter.
+ */
+export class LandmarkSmoother extends OneEuroLandmarkFilter {
+  constructor(alphaOrOptions = 0.45) {
+    if (typeof alphaOrOptions === 'object' && alphaOrOptions !== null) {
+      super(alphaOrOptions);
+    } else {
+      super({ minCutoff: 1.2, beta: 0.035, dCutoff: 1.0 });
+    }
   }
 }
 
