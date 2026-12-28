@@ -3,51 +3,77 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0A84FF">
+  <meta name="theme-color" id="themeColorMeta" content="#F6F3EB">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FormLab">
-  <meta name="description" content="Live and slow-motion cricket biomechanics analyzer with stick-skeleton tracking, joint angles, and plain-English coaching fixes.">
+  <meta name="description" content="Live and slow-motion cricket & basketball biomechanics analyzer with stick-skeleton tracking, joint angles, and plain-English coaching fixes.">
   <title>FormLab — Sports Biomechanics</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.svg">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('formlab_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B1310' : '#F6F3EB');
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <!-- Sticky Header -->
+    <!-- Sticky Frosted Pavilion Header -->
     <header class="app-header">
       <div class="header-inner">
         <div class="brand">
           <div class="brand-logo" aria-hidden="true">
-            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="36" height="36" rx="10" fill="url(#brandGrad)"/>
-              <circle cx="18" cy="9.5" r="2.75" fill="#FFFFFF"/>
-              <path d="M18 13.5V21.5M18 15.5L11.5 18.5M18 15.5L25 12M18 21.5L13 28.5M18 21.5L23.5 28" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M22.5 15.5C24.2 15.5 25.5 16.8 25.5 18.5" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round"/>
+            <svg viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="38" height="38" rx="11" fill="url(#brandBg)"/>
+              <rect x="1.25" y="1.25" width="35.5" height="35.5" rx="9.75" stroke="url(#brandGold)" stroke-opacity="0.55" stroke-width="1.2"/>
+              <circle cx="19" cy="10" r="2.75" fill="#FAF6EC"/>
+              <path d="M19 14V22M19 16L12.5 19M19 16L26 12.2M19 22L13.8 29.2M19 22L24.6 28.6" stroke="#FAF6EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M23.2 16.2C25 16.2 26.3 17.5 26.3 19.3" stroke="url(#brandGold)" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="26" cy="12.2" r="1.5" fill="#E8C675"/>
               <defs>
-                <linearGradient id="brandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#0A84FF"/>
-                  <stop offset="1" stop-color="#0055D4"/>
+                <linearGradient id="brandBg" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#196149"/>
+                  <stop offset="1" stop-color="#0B3326"/>
+                </linearGradient>
+                <linearGradient id="brandGold" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#F0D289"/>
+                  <stop offset="1" stop-color="#B88A2E"/>
                 </linearGradient>
               </defs>
             </svg>
           </div>
           <div class="brand-text">
             <h1 class="brand-title">FormLab</h1>
-            <span class="brand-subtitle">Sports Biomechanics</span>
+            <span class="brand-subtitle" id="brandSubtitle">Sports Biomechanics</span>
           </div>
         </div>
 
         <div class="header-controls">
           <!-- Sport Switcher -->
-          <div class="sport-switcher" role="group" aria-label="Sport selection">
+          <div class="sport-switcher" id="sportSwitcher" role="group" aria-label="Sport selection">
             <button type="button" class="sport-pill is-active" data-sport="cricket" aria-pressed="true">
-              <span aria-hidden="true">🏏</span> Cricket
+              <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M5.4 5.2C7.4 7.1 7.4 10.9 5.4 12.8M12.6 5.2C10.6 7.1 10.6 10.9 12.6 12.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.8 1.6"/>
+              </svg>
+              <span>Cricket</span>
             </button>
-            <button type="button" class="sport-pill is-disabled" disabled title="More sports coming soon">
-              More Sports Soon
+            <button type="button" class="sport-pill" data-sport="basketball" aria-pressed="false">
+              <svg class="sport-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="6.25" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M2.8 9H15.2M9 2.8V15.2M4.6 4.6C6.8 6.8 6.8 11.2 4.6 13.4M13.4 4.6C11.2 6.8 11.2 11.2 13.4 13.4" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>
+              </svg>
+              <span>Basketball</span>
             </button>
           </div>
 
@@ -62,6 +88,17 @@
             <span class="status-dot"></span>
             <span id="engineStatusText">Loading AI…</span>
           </div>
+
+          <!-- Soft Theme Toggle (Light / Dark) -->
+          <button type="button" id="btnThemeToggle" class="theme-toggle-btn" aria-label="Switch color theme" title="Toggle light or dark mode">
+            <svg class="theme-icon icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M10 2.5V4.2M10 15.8V17.5M2.5 10H4.2M15.8 10H17.5M4.7 4.7L5.9 5.9M14.1 14.1L15.3 15.3M15.3 4.7L14.1 5.9M5.9 14.1L4.7 15.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <svg class="theme-icon icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M15.6 12.4A6.4 6.4 0 0 1 7.6 4.4A6.5 6.5 0 1 0 15.6 12.4Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -69,15 +106,15 @@
       <nav class="primary-nav" aria-label="Primary sections">
         <div class="nav-tabs" role="tablist">
           <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-tab="analyze" id="tabAnalyze">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 7.5L13 10L8.5 12.5V7.5Z" fill="currentColor"/></svg>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.8" stroke="currentColor" stroke-width="1.55"/><path d="M8.6 7.5L13.1 10L8.6 12.5V7.5Z" fill="currentColor"/></svg>
             <span>Analyze Video</span>
           </button>
           <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="live" id="tabLive">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="currentColor"/><path d="M5.5 6.2A6.5 6.5 0 0 0 5.5 13.8M14.5 6.2A6.5 6.5 0 0 1 14.5 13.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.8" fill="currentColor"/><path d="M5.6 6.2A6.3 6.3 0 0 0 5.6 13.8M14.4 6.2A6.3 6.3 0 0 1 14.4 13.8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
             <span>Live Camera</span>
           </button>
           <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="sessions" id="tabSessions">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 4.5H15.5V15.5H4.5V4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 8.5H12.5M7.5 11.5H11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="4" y="3.8" width="12" height="12.4" rx="2.4" stroke="currentColor" stroke-width="1.55"/><path d="M7.2 8.2H12.8M7.2 11.4H11" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>
             <span>Saved Sessions</span>
             <span id="sessionsCountBadge" class="tab-badge" hidden>0</span>
           </button>
@@ -136,7 +173,7 @@
           <!-- Left Column: Video/Camera Cinema Stage & Controls -->
           <div class="stage-column">
             <!-- Cinema Stage -->
-            <div class="stage-card" id="stageCard">
+            <div class="stage-card is-idle" id="stageCard">
               <video id="sourceVideo" class="hidden-media" playsinline muted preload="auto" crossorigin="anonymous"></video>
               <input type="file" id="videoFileInput" class="hidden-media" accept="video/*">
 
@@ -163,36 +200,42 @@
                 <div class="empty-state-content">
                   <div class="empty-icon" aria-hidden="true">
                     <svg viewBox="0 0 48 48" fill="none">
-                      <circle cx="24" cy="12" r="4" stroke="#60A5FA" stroke-width="2.5"/>
-                      <path d="M24 16V29M24 20L14 25M24 20L34 14M24 29L16 40M24 29L33 39" stroke="#F8FAFC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                      <path d="M29.5 19.5C31.8 20.5 33 22.8 32.5 25.5" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round"/>
+                      <circle cx="24" cy="11.5" r="3.8" stroke="#DFB861" stroke-width="2.3"/>
+                      <path d="M24 15.8V28.5M24 19.6L14.2 24.6M24 19.6L34.2 13.8M24 28.5L16.2 39.5M24 28.5L32.8 38.6" stroke="#FAF6EC" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M29.4 19.4C31.8 20.5 33 22.8 32.5 25.5" stroke="#48C78E" stroke-width="2.2" stroke-linecap="round"/>
                     </svg>
                   </div>
-                  <h2 class="empty-title">Analyze Your Cricket Action</h2>
-                  <p class="empty-desc">Upload a slow-motion clip, point your live camera, or try a built-in demo to see live stick-lines, joint angles, and instant fixes.</p>
+                  <h2 class="empty-title" id="emptyTitle">Analyze Your Cricket Action</h2>
+                  <p class="empty-desc" id="emptyDesc">Upload a slow-motion clip, point your live camera, or explore a built-in demo for stick-line tracking, joint angles, and instant coaching cues.</p>
 
                   <div class="empty-actions-grid">
                     <button type="button" class="hero-btn hero-btn-primary" id="btnUploadVideo">
-                      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 13V4M10 4L6.5 7.5M10 4L13.5 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 13.5V15C3.5 15.8 4.2 16.5 5 16.5H15C15.8 16.5 16.5 15.8 16.5 15V13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                      <span>Upload / Choose Video</span>
+                      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 13V4M10 4L6.5 7.5M10 4L13.5 7.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 13.5V15C3.5 15.8 4.2 16.5 5 16.5H15C15.8 16.5 16.5 15.8 16.5 15V13.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+                      <span>Upload Video</span>
                     </button>
 
                     <button type="button" class="hero-btn hero-btn-dark" id="btnLaunchLive">
-                      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="5" width="11" height="10" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M13.5 8.5L17.5 6.5V13.5L13.5 11.5V8.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-                      <span>Start Live Camera</span>
+                      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="5" width="11" height="10" rx="2.2" stroke="currentColor" stroke-width="1.65"/><path d="M13.5 8.5L17.5 6.5V13.5L13.5 11.5V8.5Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/></svg>
+                      <span>Live Camera</span>
                     </button>
 
-                    <button type="button" class="hero-btn hero-btn-subtle" id="btnDemoBowling">
-                      <span class="demo-emoji" aria-hidden="true">🏏</span>
-                      <span>Try Bowling Demo</span>
+                    <button type="button" class="hero-btn hero-btn-subtle" id="btnDemoPrimary" data-demo-id="bowling-demo">
+                      <svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.55"/>
+                        <path d="M6.2 6C8.3 8 8.3 12 6.2 14M13.8 6C11.7 8 11.7 12 13.8 14" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-dasharray="1.8 1.6"/>
+                      </svg>
+                      <span id="demoPrimaryLabel">Bowling Demo</span>
                     </button>
 
-                    <button type="button" class="hero-btn hero-btn-subtle" id="btnDemoBatting">
-                      <span class="demo-emoji" aria-hidden="true">🎯</span>
-                      <span>Try Batting Demo</span>
+                    <button type="button" class="hero-btn hero-btn-subtle" id="btnDemoSecondary" data-demo-id="batting-demo">
+                      <svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M13.6 3.8L16.2 6.4L8.6 14L6 11.4L13.6 3.8Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+                        <path d="M6.8 13.2L4.2 15.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                      </svg>
+                      <span id="demoSecondaryLabel">Batting Demo</span>
                     </button>
                   </div>
-                  <p class="empty-hint">Works 100% privately on your device — videos never leave your browser.</p>
+                  <p class="empty-hint">100% private on your device — videos never leave your browser.</p>
                 </div>
               </div>
 
@@ -201,12 +244,12 @@
                 <div class="empty-state-content">
                   <div class="empty-icon" aria-hidden="true">
                     <svg viewBox="0 0 48 48" fill="none">
-                      <rect x="8" y="13" width="24" height="22" rx="4" stroke="#60A5FA" stroke-width="2.5"/>
-                      <path d="M32 20L41 15.5V32.5L32 28V20Z" stroke="#F8FAFC" stroke-width="2.5" stroke-linejoin="round"/>
+                      <rect x="8" y="13.5" width="24" height="21" rx="4.5" stroke="#DFB861" stroke-width="2.3"/>
+                      <path d="M32 20L40.5 15.5V32.5L32 28V20Z" stroke="#FAF6EC" stroke-width="2.3" stroke-linejoin="round"/>
                     </svg>
                   </div>
                   <h2 class="empty-title">Live Biomechanics Camera</h2>
-                  <p class="empty-desc">See stick-figure alignment, live joint angles, and coaching cues in real time. Record clips with stick lines burned in.</p>
+                  <p class="empty-desc">See real-time stick-figure alignment, live joint angles, and coaching cues. Record clips with stick lines burned in.</p>
                   <div class="live-start-actions">
                     <button type="button" class="hero-btn hero-btn-primary" id="btnStartCamera">
                       <span>Start Camera</span>
@@ -271,7 +314,7 @@
               <div class="timeline-header">
                 <span class="time-readout" id="timeReadout">0:00.0 / 0:00.0</span>
                 <div class="timeline-marker-legend" id="timelineMarkerLegend" hidden>
-                  <span class="legend-hint">Tap markers to jump to key moments</span>
+                  <span class="legend-hint">Tap pins to jump to key moments</span>
                 </div>
               </div>
 
@@ -321,11 +364,11 @@
 
                 <div class="drawing-right">
                   <div class="color-swatches" id="colorSwatches" role="group" aria-label="Drawing color">
-                    <button type="button" class="swatch is-active" data-color="#EF4444" style="--swatch:#EF4444" aria-label="Red"></button>
-                    <button type="button" class="swatch" data-color="#F59E0B" style="--swatch:#F59E0B" aria-label="Yellow"></button>
-                    <button type="button" class="swatch" data-color="#22C55E" style="--swatch:#22C55E" aria-label="Green"></button>
-                    <button type="button" class="swatch" data-color="#06B6D4" style="--swatch:#06B6D4" aria-label="Cyan"></button>
-                    <button type="button" class="swatch swatch-white" data-color="#FFFFFF" style="--swatch:#FFFFFF" aria-label="White"></button>
+                    <button type="button" class="swatch is-active" data-color="#E5484D" style="--swatch:#E5484D" aria-label="Crimson"></button>
+                    <button type="button" class="swatch" data-color="#DFB861" style="--swatch:#DFB861" aria-label="Gold"></button>
+                    <button type="button" class="swatch" data-color="#2FD184" style="--swatch:#2FD184" aria-label="Emerald"></button>
+                    <button type="button" class="swatch" data-color="#38BDF8" style="--swatch:#38BDF8" aria-label="Sky"></button>
+                    <button type="button" class="swatch swatch-white" data-color="#FFFFFF" style="--swatch:#FFFFFF" aria-label="Ivory White"></button>
                   </div>
 
                   <div class="drawing-actions">
@@ -363,6 +406,7 @@
               <div class="score-top">
                 <div class="score-ring-wrap">
                   <svg class="score-ring" viewBox="0 0 96 96" aria-hidden="true">
+                    <circle class="ring-outer-hairline" cx="48" cy="48" r="46" />
                     <circle class="ring-track" cx="48" cy="48" r="40" />
                     <circle class="ring-progress" id="scoreRingProgress" cx="48" cy="48" r="40" />
                   </svg>
@@ -384,10 +428,10 @@
                 </div>
               </div>
 
-              <!-- ICC Elbow Extension Readout (Bowling) -->
+              <!-- Sport-Specific Highlight Telemetry Banner (ICC Elbow for Cricket / Shot Arc for Basketball) -->
               <div class="icc-elbow-banner" id="iccElbowBanner" hidden>
                 <div class="icc-elbow-left">
-                  <span class="icc-tag">ICC Elbow Rule</span>
+                  <span class="icc-tag" id="iccElbowTag">ICC Elbow Rule</span>
                   <span class="icc-title" id="iccElbowTitle">Bowling Arm Extension</span>
                 </div>
                 <div class="icc-elbow-right">
@@ -459,6 +503,12 @@
         </div>
 
         <div id="sessionsEmptyState" class="sessions-empty-card" hidden>
+          <div class="sessions-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <rect x="7" y="6" width="22" height="24" rx="4" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M12.5 14H23.5M12.5 19H20.5M12.5 24H17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
           <h3>No saved sessions yet</h3>
           <p>After analyzing a video, demo, or live session, tap <strong>Save Session</strong> to keep a local record with a snapshot and priority fixes.</p>
           <button type="button" class="action-btn btn-primary" id="btnGoAnalyze">Go to Analyze Video</button>
@@ -474,7 +524,9 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <h3 class="modal-title" id="saveModalTitle">Save Session</h3>
-        <button type="button" class="modal-close-btn" id="btnCloseSaveModal" aria-label="Close">&times;</button>
+        <button type="button" class="modal-close-btn" id="btnCloseSaveModal" aria-label="Close">
+          <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
       </div>
       <form id="saveSessionForm" class="modal-body">
         <div class="save-preview-strip" id="savePreviewStrip">

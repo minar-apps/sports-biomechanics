@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'formlab-v1.0.1';
+const CACHE_VERSION = 'formlab-v2.0.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const APP_SHELL = [
   './js/video-tools.js',
   './js/demo-generator.js',
   './js/sports/cricket.js',
+  './js/sports/basketball.js',
   './vendor/mediapipe/vision_bundle.mjs',
   './icons/icon-192.svg',
   './icons/icon-512.svg'

@@ -173,9 +173,9 @@ function buildLandmarksFromFK(s) {
   lms[LANDMARKS.LEFT_WRIST] = mk(lWristPos.x, lWristPos.y, -0.06, 0.98);
   lms[LANDMARKS.RIGHT_WRIST] = mk(rWristPos.x, rWristPos.y, 0.06, 0.97);
 
-  // Hand fingertips derived cleanly from wrist direction
-  const lHandDir = (s.lShDeg + s.lElbBend) * DEG;
-  const rHandDir = (s.rShDeg + s.rElbBend) * DEG;
+  // Hand fingertips derived cleanly from wrist direction (supports optional gooseneck wristSnap)
+  const lHandDir = (s.lShDeg + s.lElbBend - (s.lWristSnap || 0)) * DEG;
+  const rHandDir = (s.rShDeg + s.rElbBend - (s.rWristSnap || 0)) * DEG;
   const lTip = { x: lWristPos.x + Math.sin(lHandDir) * 0.025, y: lWristPos.y + Math.cos(lHandDir) * 0.025 };
   const rTip = { x: rWristPos.x + Math.sin(rHandDir) * 0.025, y: rWristPos.y + Math.cos(rHandDir) * 0.025 };
 
@@ -335,10 +335,108 @@ const BATTING_KEYFRAMES = [
   },
 ];
 
+/**
+ * BASKETBALL JUMP SHOT DEMO (2.8s, side-on right-handed mid-range shooter facing right toward hoop)
+ * - 0.00–0.65s: Catch & Dip/Load (athletic knee bend ~128°, balanced base)
+ * - 0.65–1.10s: Set Point (compact ~92° elbow under ball, rising smoothly)
+ * - 1.10–1.45s: Jump Rise (explosive vertical lift ~14% body height)
+ * - 1.45–1.85s: Peak Release (high ~168° arm extension, ~43° slightly flat release cue to demonstrate live coaching!)
+ * - 1.85–2.80s: Gooseneck Follow-Through & Soft Balanced Landing
+ */
+const BASKETBALL_JUMPSHOT_KEYFRAMES = [
+  {
+    t: 0.0, hipX: 0.36, hipY: 0.56, trunkLean: 6, headTilt: 0, shoulderTwist: 0.014,
+    lHipDeg: 14, lKneeBend: 26, rHipDeg: 22, rKneeBend: 28,
+    lShDeg: 22, lElbBend: 66, rShDeg: 28, rElbBend: 74, rWristSnap: 0,
+  },
+  // 0.52s Athletic Dip / Load (knee bend = 180 - 52 = 128° GREEN, compact pocket)
+  {
+    t: 0.52, hipX: 0.365, hipY: 0.612, trunkLean: 11, headTilt: -2, shoulderTwist: 0.015,
+    lHipDeg: 32, lKneeBend: 52, rHipDeg: 36, rKneeBend: 54,
+    lShDeg: 38, lElbBend: 78, rShDeg: 44, rElbBend: 84, rWristSnap: 0,
+  },
+  // 0.96s Set Point (forehead pocket, shooting elbow ~92° GREEN)
+  {
+    t: 0.96, hipX: 0.37, hipY: 0.575, trunkLean: 8, headTilt: -4, shoulderTwist: 0.014,
+    lHipDeg: 20, lKneeBend: 36, rHipDeg: 24, rKneeBend: 38,
+    lShDeg: 90, lElbBend: 82, rShDeg: 92, rElbBend: 88, rWristSnap: 0,
+  },
+  // 1.32s Jump Rise (hips & ankles elevate smoothly off hardwood)
+  {
+    t: 1.32, hipX: 0.382, hipY: 0.485, trunkLean: 7, headTilt: -5, shoulderTwist: 0.013,
+    lHipDeg: 6, lKneeBend: 12, rHipDeg: 10, rKneeBend: 12,
+    lShDeg: 112, lElbBend: 48, rShDeg: 118, rElbBend: 44, rWristSnap: 6,
+  },
+  // 1.62s Peak Release (apex jump ~14% lift, full ~168° extension, slightly flat 43° launch for coaching cue!)
+  {
+    t: 1.62, hipX: 0.392, hipY: 0.455, trunkLean: 8, headTilt: -5, shoulderTwist: 0.012,
+    lHipDeg: 2, lKneeBend: 8, rHipDeg: 5, rKneeBend: 8,
+    lShDeg: 116, lElbBend: 28, rShDeg: 125, rElbBend: 12, rWristSnap: 42,
+  },
+  // 2.02s Gooseneck Follow-Through (ball soaring in arc, landing softly)
+  {
+    t: 2.02, hipX: 0.40, hipY: 0.545, trunkLean: 6, headTilt: -3, shoulderTwist: 0.013,
+    lHipDeg: 14, lKneeBend: 24, rHipDeg: 18, rKneeBend: 24,
+    lShDeg: 106, lElbBend: 32, rShDeg: 132, rElbBend: 12, rWristSnap: 58,
+  },
+  // 2.48s Balanced Landing Hold
+  {
+    t: 2.48, hipX: 0.402, hipY: 0.568, trunkLean: 5, headTilt: -2, shoulderTwist: 0.014,
+    lHipDeg: 18, lKneeBend: 30, rHipDeg: 22, rKneeBend: 30,
+    lShDeg: 92, lElbBend: 40, rShDeg: 130, rElbBend: 14, rWristSnap: 56,
+  },
+  {
+    t: 2.80, hipX: 0.402, hipY: 0.565, trunkLean: 5, headTilt: -2, shoulderTwist: 0.014,
+    lHipDeg: 16, lKneeBend: 26, rHipDeg: 20, rKneeBend: 26,
+    lShDeg: 78, lElbBend: 48, rShDeg: 126, rElbBend: 18, rWristSnap: 50,
+  },
+];
+
+/**
+ * BASKETBALL FREE THROW DEMO (2.8s, grounded set-shot rhythm with textbook 52° release & 49° arc)
+ */
+const BASKETBALL_FREETHROW_KEYFRAMES = [
+  {
+    t: 0.0, hipX: 0.37, hipY: 0.562, trunkLean: 4, headTilt: -1, shoulderTwist: 0.014,
+    lHipDeg: 10, lKneeBend: 18, rHipDeg: 18, rKneeBend: 18,
+    lShDeg: 20, lElbBend: 64, rShDeg: 24, rElbBend: 72, rWristSnap: 0,
+  },
+  // 0.65s Deep Rhythmic Free-Throw Dip (~132° knee bend)
+  {
+    t: 0.65, hipX: 0.37, hipY: 0.606, trunkLean: 8, headTilt: -2, shoulderTwist: 0.014,
+    lHipDeg: 28, lKneeBend: 46, rHipDeg: 34, rKneeBend: 48,
+    lShDeg: 40, lElbBend: 78, rShDeg: 46, rElbBend: 86, rWristSnap: 0,
+  },
+  // 1.15s Smooth Set Point (90° elbow)
+  {
+    t: 1.15, hipX: 0.372, hipY: 0.578, trunkLean: 5, headTilt: -3, shoulderTwist: 0.014,
+    lHipDeg: 18, lKneeBend: 30, rHipDeg: 24, rKneeBend: 32,
+    lShDeg: 90, lElbBend: 84, rShDeg: 92, rElbBend: 88, rWristSnap: 0,
+  },
+  // 1.62s High Release onto Toes (textbook 53° release, grounded heels-lifted finish)
+  {
+    t: 1.62, hipX: 0.376, hipY: 0.538, trunkLean: 4, headTilt: -4, shoulderTwist: 0.013,
+    lHipDeg: 4, lKneeBend: 8, rHipDeg: 10, rKneeBend: 8,
+    lShDeg: 118, lElbBend: 24, rShDeg: 136, rElbBend: 10, rWristSnap: 46,
+  },
+  // 2.15s Frozen Gooseneck Hold
+  {
+    t: 2.15, hipX: 0.376, hipY: 0.548, trunkLean: 4, headTilt: -3, shoulderTwist: 0.013,
+    lHipDeg: 6, lKneeBend: 12, rHipDeg: 12, rKneeBend: 12,
+    lShDeg: 112, lElbBend: 28, rShDeg: 136, rElbBend: 10, rWristSnap: 60,
+  },
+  {
+    t: 2.80, hipX: 0.376, hipY: 0.556, trunkLean: 4, headTilt: -2, shoulderTwist: 0.013,
+    lHipDeg: 8, lKneeBend: 16, rHipDeg: 14, rKneeBend: 16,
+    lShDeg: 98, lElbBend: 38, rShDeg: 132, rElbBend: 14, rWristSnap: 54,
+  },
+];
+
 const DEMO_CONFIGS = {
   'bowling-demo': {
     meta: {
       id: 'bowling-demo',
+      sport: 'cricket',
       title: 'Fast Bowler — Side-On Delivery',
       mode: 'bowling',
       subMode: 'fast',
@@ -353,6 +451,7 @@ const DEMO_CONFIGS = {
   'batting-demo': {
     meta: {
       id: 'batting-demo',
+      sport: 'cricket',
       title: 'Batter — Front-Foot Cover Drive',
       mode: 'batting',
       subMode: 'drive',
@@ -363,6 +462,36 @@ const DEMO_CONFIGS = {
       description: 'Right-handed batter playing a cover drive. Features a strong front-knee bend (~138°) and high front elbow, with a subtle head tilt (~14°) triggering a watch cue.',
     },
     keyframes: BATTING_KEYFRAMES,
+  },
+  'basketball-jumpshot': {
+    meta: {
+      id: 'basketball-jumpshot',
+      sport: 'basketball',
+      title: 'Basketball — Mid-Range Jump Shot',
+      mode: 'shooting',
+      subMode: 'jumpshot',
+      handedness: 'right',
+      cameraAngle: 'side',
+      duration: 2.8,
+      fps: 30,
+      description: 'Right-handed shooter executing a mid-range jump shot with athletic knee load, 90° set point, vertical lift, and a slightly flat release angle to demonstrate instant coaching cues.',
+    },
+    keyframes: BASKETBALL_JUMPSHOT_KEYFRAMES,
+  },
+  'basketball-freethrow': {
+    meta: {
+      id: 'basketball-freethrow',
+      sport: 'basketball',
+      title: 'Basketball — Free Throw Routine',
+      mode: 'shooting',
+      subMode: 'freethrow',
+      handedness: 'right',
+      cameraAngle: 'side',
+      duration: 2.8,
+      fps: 30,
+      description: 'Grounded free-throw set shot demonstrating textbook knee rhythm, high 53° release, optimal rainbow arc, and frozen gooseneck follow-through.',
+    },
+    keyframes: BASKETBALL_FREETHROW_KEYFRAMES,
   },
 };
 
@@ -483,35 +612,44 @@ export class DemoPlayer {
     if (!ctx || width <= 0 || height <= 0) return;
     this._ensureSampled();
     const lms = this._cachedLandmarks;
+    const isBasketball = this.demoId.startsWith('basketball-');
     const isBowling = this.demoId === 'bowling-demo';
 
     ctx.save();
 
-    // 1. Stylized Cricket Net / Stadium Backdrop
-    this._drawBackdrop(ctx, width, height, isBowling);
+    if (isBasketball) {
+      this._drawBasketballBackdrop(ctx, width, height);
+    } else {
+      this._drawBackdrop(ctx, width, height, isBowling);
+    }
 
     // 2. Ground Shadow under athlete
     const lAnkle = lms[LANDMARKS.LEFT_ANKLE];
     const rAnkle = lms[LANDMARKS.RIGHT_ANKLE];
     const shadowX = ((lAnkle.x + rAnkle.x) * 0.5) * width;
     const groundY = height * 0.858;
-    const shadowW = Math.max(width * 0.08, Math.abs(lAnkle.x - rAnkle.x) * width * 0.72 + width * 0.05);
+    const liftRatio = Math.max(0, 0.84 - Math.max(lAnkle.y, rAnkle.y));
+    const shadowScale = clamp(1 - liftRatio * 2.2, 0.45, 1);
+    const shadowW = Math.max(width * 0.06, (Math.abs(lAnkle.x - rAnkle.x) * width * 0.72 + width * 0.05) * shadowScale);
     const shadowGrad = ctx.createRadialGradient(shadowX, groundY, 2, shadowX, groundY, shadowW);
-    shadowGrad.addColorStop(0, 'rgba(6, 12, 20, 0.55)');
-    shadowGrad.addColorStop(1, 'rgba(6, 12, 20, 0)');
+    shadowGrad.addColorStop(0, `rgba(6, 14, 11, ${(0.52 * shadowScale).toFixed(2)})`);
+    shadowGrad.addColorStop(1, 'rgba(6, 14, 11, 0)');
     ctx.fillStyle = shadowGrad;
     ctx.beginPath();
-    ctx.ellipse(shadowX, groundY, shadowW, height * 0.022, 0, 0, Math.PI * 2);
+    ctx.ellipse(shadowX, groundY, shadowW, height * 0.02 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // 3. Shaded Athletic Silhouette matching exact landmarks
-    this._drawAthlete(ctx, lms, width, height, isBowling);
-
-    // 4. Cricket Ball / Bat Props
-    if (isBowling) {
-      this._drawBowlingBall(ctx, lms, width, height);
+    if (isBasketball) {
+      this._drawBasketballAthlete(ctx, lms, width, height);
+      this._drawBasketballProps(ctx, lms, width, height);
     } else {
-      this._drawBattingProps(ctx, lms, width, height);
+      this._drawAthlete(ctx, lms, width, height, isBowling);
+      if (isBowling) {
+        this._drawBowlingBall(ctx, lms, width, height);
+      } else {
+        this._drawBattingProps(ctx, lms, width, height);
+      }
     }
 
     ctx.restore();
@@ -522,23 +660,23 @@ export class DemoPlayer {
     const pitchTopY = h * 0.76;
     const groundY = h * 0.86;
 
-    // Sky / indoor sports-lab twilight gradient
+    // Deep pavilion twilight emerald-slate gradient
     const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-    skyGrad.addColorStop(0, '#0b1322');
-    skyGrad.addColorStop(0.55, '#132238');
-    skyGrad.addColorStop(1, '#1a314a');
+    skyGrad.addColorStop(0, '#081410');
+    skyGrad.addColorStop(0.55, '#0F241D');
+    skyGrad.addColorStop(1, '#16342A');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, horizonY);
 
-    // Subtle stadium floodlight glow
+    // Warm golden stadium floodlight glow
     const glow = ctx.createRadialGradient(w * 0.52, h * 0.16, 10, w * 0.52, h * 0.24, w * 0.45);
-    glow.addColorStop(0, 'rgba(120, 185, 255, 0.14)');
-    glow.addColorStop(1, 'rgba(120, 185, 255, 0)');
+    glow.addColorStop(0, 'rgba(223, 184, 97, 0.14)');
+    glow.addColorStop(1, 'rgba(223, 184, 97, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, horizonY);
 
-    // Subtle biomechanics reference grid in background
-    ctx.strokeStyle = 'rgba(148, 197, 255, 0.06)';
+    // Subtle biomechanics reference grid in warm champagne gold
+    ctx.strokeStyle = 'rgba(223, 184, 97, 0.055)';
     ctx.lineWidth = 1;
     const stepX = w / 12;
     const stepY = h / 8;
@@ -923,5 +1061,262 @@ export class DemoPlayer {
         ctx.fill();
       }
     }
+  }
+
+  _drawBasketballBackdrop(ctx, w, h) {
+    const floorY = h * 0.76;
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    wallGrad.addColorStop(0, '#081310');
+    wallGrad.addColorStop(0.6, '#10241D');
+    wallGrad.addColorStop(1, '#173127');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, w, floorY);
+
+    // Warm overhead court spotlight
+    const glow = ctx.createRadialGradient(w * 0.54, h * 0.14, 12, w * 0.54, h * 0.24, w * 0.48);
+    glow.addColorStop(0, 'rgba(223, 184, 97, 0.16)');
+    glow.addColorStop(1, 'rgba(223, 184, 97, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, floorY);
+
+    // Subtle biomechanics wall grid
+    ctx.strokeStyle = 'rgba(223, 184, 97, 0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = w / 12; x < w; x += w / 12) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, floorY);
+    }
+    for (let y = h / 8; y < floorY; y += h / 8) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    ctx.stroke();
+
+    // Polished maple hardwood floor
+    const courtGrad = ctx.createLinearGradient(0, floorY, 0, h);
+    courtGrad.addColorStop(0, '#7c5d37');
+    courtGrad.addColorStop(0.45, '#9b7748');
+    courtGrad.addColorStop(1, '#684c2b');
+    ctx.fillStyle = courtGrad;
+    ctx.fillRect(0, floorY, w, h - floorY);
+
+    // Deep-green apron trim & gold free-throw line
+    ctx.fillStyle = '#114B38';
+    ctx.fillRect(0, floorY, w, h * 0.018);
+
+    ctx.strokeStyle = 'rgba(250, 246, 236, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.41, floorY + 6);
+    ctx.lineTo(w * 0.44, h * 0.96);
+    ctx.moveTo(w * 0.62, floorY + 6);
+    ctx.lineTo(w * 0.68, h * 0.96);
+    ctx.stroke();
+
+    // Hoop stanchion, glass backboard, orange rim & net on right side
+    const postX = w * 0.945;
+    const boardX = w * 0.895;
+    const rimY = h * 0.255;
+    const rimLeftX = boardX - w * 0.055;
+
+    // Stanchion pole
+    ctx.strokeStyle = '#1F2F29';
+    ctx.lineWidth = Math.max(5, w * 0.008);
+    ctx.beginPath();
+    ctx.moveTo(postX, floorY + h * 0.04);
+    ctx.lineTo(postX, rimY - h * 0.04);
+    ctx.lineTo(boardX + 3, rimY - h * 0.04);
+    ctx.stroke();
+
+    // Glass backboard
+    ctx.fillStyle = 'rgba(246, 243, 235, 0.14)';
+    ctx.strokeStyle = 'rgba(246, 243, 235, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.fillRect(boardX - 4, rimY - h * 0.12, 8, h * 0.15);
+    ctx.strokeRect(boardX - 4, rimY - h * 0.12, 8, h * 0.15);
+
+    // Rim
+    ctx.strokeStyle = '#E0642B';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(rimLeftX, rimY);
+    ctx.lineTo(boardX - 3, rimY);
+    ctx.stroke();
+
+    // Crisp net mesh
+    ctx.strokeStyle = 'rgba(250, 246, 236, 0.65)';
+    ctx.lineWidth = 1.25;
+    const netBottomY = rimY + h * 0.068;
+    ctx.beginPath();
+    ctx.moveTo(rimLeftX + 2, rimY + 1);
+    ctx.lineTo(rimLeftX + w * 0.012, netBottomY);
+    ctx.moveTo(boardX - 6, rimY + 1);
+    ctx.lineTo(boardX - w * 0.016, netBottomY);
+    ctx.moveTo(rimLeftX + w * 0.014, rimY + 1);
+    ctx.lineTo(boardX - w * 0.022, netBottomY);
+    ctx.moveTo(boardX - w * 0.018, rimY + 1);
+    ctx.lineTo(rimLeftX + w * 0.018, netBottomY);
+    ctx.stroke();
+  }
+
+  _drawBasketballAthlete(ctx, lms, w, h) {
+    const pt = (idx) => ({ x: lms[idx].x * w, y: lms[idx].y * h });
+    const scale = Math.min(w, h);
+    const drawLimb = (a, b, widthPx, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = widthPx;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    };
+
+    const lSh = pt(LANDMARKS.LEFT_SHOULDER);
+    const rSh = pt(LANDMARKS.RIGHT_SHOULDER);
+    const lEl = pt(LANDMARKS.LEFT_ELBOW);
+    const rEl = pt(LANDMARKS.RIGHT_ELBOW);
+    const lWr = pt(LANDMARKS.LEFT_WRIST);
+    const rWr = pt(LANDMARKS.RIGHT_WRIST);
+    const lHip = pt(LANDMARKS.LEFT_HIP);
+    const rHip = pt(LANDMARKS.RIGHT_HIP);
+    const lKn = pt(LANDMARKS.LEFT_KNEE);
+    const rKn = pt(LANDMARKS.RIGHT_KNEE);
+    const lAn = pt(LANDMARKS.LEFT_ANKLE);
+    const rAn = pt(LANDMARKS.RIGHT_ANKLE);
+    const lHeel = pt(LANDMARKS.LEFT_HEEL);
+    const rHeel = pt(LANDMARKS.RIGHT_HEEL);
+    const lFoot = pt(LANDMARKS.LEFT_FOOT_INDEX);
+    const rFoot = pt(LANDMARKS.RIGHT_FOOT_INDEX);
+    const nose = pt(LANDMARKS.NOSE);
+    const lEar = pt(LANDMARKS.LEFT_EAR);
+    const rEar = pt(LANDMARKS.RIGHT_EAR);
+
+    const shortsFar = '#0E3B2C';
+    const shortsNear = '#15543E';
+    const jerseyTop = '#185E45';
+    const jerseyBot = '#0F3F2E';
+    const goldTrim = '#DFB861';
+    const skinNear = '#c99778';
+    const skinFar = '#a6795d';
+
+    // Far (Left) leg + guide arm
+    drawLimb(lHip, lKn, scale * 0.044, shortsFar);
+    drawLimb(lKn, lAn, scale * 0.029, skinFar);
+    drawLimb(lAn, lFoot, scale * 0.022, '#FAF6EC');
+    drawLimb(lSh, lEl, scale * 0.028, skinFar);
+    drawLimb(lEl, lWr, scale * 0.023, skinFar);
+
+    // Torso jersey (deep pavilion green + gold stripe!)
+    const shMid = { x: (lSh.x + rSh.x) * 0.5, y: (lSh.y + rSh.y) * 0.5 };
+    const hipMid = { x: (lHip.x + rHip.x) * 0.5, y: (lHip.y + rHip.y) * 0.5 };
+    const jGrad = ctx.createLinearGradient(shMid.x, shMid.y, hipMid.x, hipMid.y);
+    jGrad.addColorStop(0, jerseyTop);
+    jGrad.addColorStop(1, jerseyBot);
+    drawLimb(shMid, hipMid, scale * 0.072, jGrad);
+    drawLimb(
+      { x: shMid.x + scale * 0.016, y: shMid.y + scale * 0.012 },
+      { x: hipMid.x + scale * 0.012, y: hipMid.y - scale * 0.008 },
+      scale * 0.009,
+      goldTrim
+    );
+
+    // Head
+    const headX = (lEar.x + rEar.x) * 0.35 + nose.x * 0.30;
+    const headY = (lEar.y + rEar.y) * 0.38 + nose.y * 0.24;
+    const headR = scale * 0.036;
+    drawLimb(shMid, { x: headX, y: headY + headR * 0.5 }, scale * 0.025, skinNear);
+    ctx.fillStyle = skinNear;
+    ctx.beginPath();
+    ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1A2420';
+    ctx.beginPath();
+    ctx.arc(headX - headR * 0.08, headY - headR * 0.14, headR * 0.96, Math.PI * 0.95, Math.PI * 2.02);
+    ctx.closePath();
+    ctx.fill();
+
+    // Near (Right) shooting-side leg & arm
+    drawLimb(rHip, rKn, scale * 0.046, shortsNear);
+    drawLimb(rKn, rAn, scale * 0.031, skinNear);
+    drawLimb(rHeel, rFoot, scale * 0.024, '#FAF6EC');
+    drawLimb(rSh, rEl, scale * 0.03, skinNear);
+    drawLimb(rEl, rWr, scale * 0.024, skinNear);
+  }
+
+  _drawBasketballProps(ctx, lms, w, h) {
+    const scale = Math.min(w, h);
+    const releaseT = 1.62;
+    const rWr = lms[LANDMARKS.RIGHT_WRIST];
+    const rIdx = lms[LANDMARKS.RIGHT_INDEX];
+    const ballR = Math.max(9, scale * 0.029);
+
+    let bx = (rWr.x * 0.45 + rIdx.x * 0.55) * w + ballR * 0.45;
+    let by = (rWr.y * 0.45 + rIdx.y * 0.55) * h - ballR * 0.45;
+
+    if (this.currentTime > releaseT) {
+      const cfg = DEMO_CONFIGS[this.demoId];
+      const relState = sampleKeyframes(cfg.keyframes, releaseT);
+      const relLms = buildLandmarksFromFK(relState);
+      const sx = (relLms[LANDMARKS.RIGHT_WRIST].x * 0.45 + relLms[LANDMARKS.RIGHT_INDEX].x * 0.55) * w + ballR * 0.45;
+      const sy = (relLms[LANDMARKS.RIGHT_WRIST].y * 0.45 + relLms[LANDMARKS.RIGHT_INDEX].y * 0.55) * h - ballR * 0.45;
+      const targetX = w * 0.868;
+      const targetY = h * 0.255;
+      const flightDur = 0.88;
+      const u = clamp((this.currentTime - releaseT) / flightDur, 0, 1.35);
+      const apexLift = this.demoId === 'basketball-freethrow' ? h * 0.27 : h * 0.21;
+
+      // Dotted gold parabolic arc preview
+      ctx.save();
+      ctx.strokeStyle = 'rgba(223, 184, 97, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const s = i / 24;
+        const ax = lerp(sx, targetX, s);
+        const ay = lerp(sy, targetY, s) - Math.sin(s * Math.PI) * apexLift;
+        if (i === 0) ctx.moveTo(ax, ay);
+        else ctx.lineTo(ax, ay);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      if (u <= 1) {
+        bx = lerp(sx, targetX, u);
+        by = lerp(sy, targetY, u) - Math.sin(u * Math.PI) * apexLift;
+      } else {
+        // Swish drop through net
+        const drop = u - 1;
+        bx = targetX;
+        by = targetY + drop * h * 0.58;
+      }
+    }
+
+    if (by > h + ballR) return;
+
+    // Textured leather basketball
+    const bGrad = ctx.createRadialGradient(bx - ballR * 0.3, by - ballR * 0.3, 2, bx, by, ballR);
+    bGrad.addColorStop(0, '#EA7C35');
+    bGrad.addColorStop(0.75, '#C8561B');
+    bGrad.addColorStop(1, '#8C360E');
+    ctx.fillStyle = bGrad;
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Seams
+    ctx.strokeStyle = 'rgba(30, 18, 10, 0.65)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR, 0, Math.PI * 2);
+    ctx.moveTo(bx - ballR, by);
+    ctx.lineTo(bx + ballR, by);
+    ctx.moveTo(bx, by - ballR);
+    ctx.lineTo(bx, by + ballR);
+    ctx.stroke();
   }
 }

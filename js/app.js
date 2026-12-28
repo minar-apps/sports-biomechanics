@@ -1,11 +1,50 @@
 import { LANDMARKS, SportRegistry } from './biomechanics-core.js';
 import { CRICKET_SPORT } from './sports/cricket.js';
+import { BASKETBALL_SPORT } from './sports/basketball.js';
 import { PoseEngine } from './pose-engine.js';
 import { OverlayRenderer } from './renderer.js';
 import { CameraManager, DrawingController, ClipExporter, SessionStore } from './video-tools.js';
 import { DemoPlayer } from './demo-generator.js';
 
-const SPORT = SportRegistry.get('cricket') || CRICKET_SPORT;
+const SPORT_UI_COPY = {
+  cricket: {
+    subtitle: 'Cricket Biomechanics',
+    emptyTitle: 'Analyze Your Cricket Action',
+    emptyDesc:
+      'Upload a slow-motion clip, point your live camera, or explore a built-in demo for stick-line tracking, joint angles, and instant coaching cues.',
+    demoPrimary: {
+      id: 'bowling-demo',
+      label: 'Bowling Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.55"/><path d="M6.2 6C8.3 8 8.3 12 6.2 14M13.8 6C11.7 8 11.7 12 13.8 14" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-dasharray="1.8 1.6"/></svg>`,
+    },
+    demoSecondary: {
+      id: 'batting-demo',
+      label: 'Batting Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M13.6 3.8L16.2 6.4L8.6 14L6 11.4L13.6 3.8Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/><path d="M6.8 13.2L4.2 15.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    },
+    playerPlaceholder: 'e.g., Bilal — Nets Session',
+    notePlaceholder: 'e.g., Working on braced front leg and taller release',
+  },
+  basketball: {
+    subtitle: 'Basketball Biomechanics',
+    emptyTitle: 'Analyze Your Basketball Shot',
+    emptyDesc:
+      'Upload a jump shot or free-throw clip, point your live camera, or run a demo to track release angle, projected rim arc, elbow tuck, and balance.',
+    demoPrimary: {
+      id: 'basketball-jumpshot',
+      label: 'Jump Shot Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.55"/><path d="M3.6 10H16.4M10 3.6V16.4M5.4 5.4C7.6 7.6 7.6 12.4 5.4 14.6M14.6 5.4C12.4 7.6 12.4 12.4 14.6 14.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+    },
+    demoSecondary: {
+      id: 'basketball-freethrow',
+      label: 'Free Throw Demo',
+      icon: `<svg class="demo-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 14C6.5 6 13.5 6 16 14" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/><circle cx="10" cy="6.2" r="2.1" fill="currentColor"/><path d="M3.5 14.8H16.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+    },
+    playerPlaceholder: 'e.g., Omar — Shooting Lab',
+    notePlaceholder: 'e.g., Higher elbow finish and softer gooseneck hold',
+  },
+};
+
 const RING_CIRCUMFERENCE = 2 * Math.PI * 40;
 const TRAIL_MAX_POINTS = 28;
 const FRAME_STEP_SEC = 1 / 30;
@@ -13,6 +52,10 @@ const FRAME_STEP_SEC = 1 / 30;
 const $ = (id) => document.getElementById(id);
 
 const ui = {
+  themeColorMeta: $('themeColorMeta'),
+  brandSubtitle: $('brandSubtitle'),
+  sportSwitcher: $('sportSwitcher'),
+  btnThemeToggle: $('btnThemeToggle'),
   engineStatusPill: $('engineStatusPill'),
   engineStatusText: $('engineStatusText'),
   tabAnalyze: $('tabAnalyze'),
@@ -29,6 +72,7 @@ const ui = {
   cameraAngleControl: $('cameraAngleControl'),
   cameraTipText: $('cameraTipText'),
 
+  stageCard: $('stageCard'),
   sourceVideo: $('sourceVideo'),
   videoFileInput: $('videoFileInput'),
   stageCanvas: $('stageCanvas'),
@@ -41,6 +85,8 @@ const ui = {
   btnExitSource: $('btnExitSource'),
 
   emptyStateOverlay: $('emptyStateOverlay'),
+  emptyTitle: $('emptyTitle'),
+  emptyDesc: $('emptyDesc'),
   liveIdleOverlay: $('liveIdleOverlay'),
   scanOverlay: $('scanOverlay'),
   scanStatusTitle: $('scanStatusTitle'),
@@ -51,8 +97,10 @@ const ui = {
 
   btnUploadVideo: $('btnUploadVideo'),
   btnLaunchLive: $('btnLaunchLive'),
-  btnDemoBowling: $('btnDemoBowling'),
-  btnDemoBatting: $('btnDemoBatting'),
+  btnDemoPrimary: $('btnDemoPrimary'),
+  demoPrimaryLabel: $('demoPrimaryLabel'),
+  btnDemoSecondary: $('btnDemoSecondary'),
+  demoSecondaryLabel: $('demoSecondaryLabel'),
   btnStartCamera: $('btnStartCamera'),
   btnStartCameraFront: $('btnStartCameraFront'),
 
@@ -97,6 +145,7 @@ const ui = {
   phaseBadge: $('phaseBadge'),
   scoreSummaryLine: $('scoreSummaryLine'),
   iccElbowBanner: $('iccElbowBanner'),
+  iccElbowTag: $('iccElbowTag'),
   iccElbowTitle: $('iccElbowTitle'),
   iccElbowValue: $('iccElbowValue'),
   iccElbowLimit: $('iccElbowLimit'),
@@ -148,6 +197,7 @@ const state = {
   sourceTitle: '',
   videoUrl: null,
 
+  sport: 'cricket',
   quality: 'lite',
   mode: 'bowling',
   subMode: 'fast',
@@ -242,14 +292,36 @@ function setEngineStatus(kind, text) {
   ui.engineStatusText.textContent = text;
 }
 
+function getActiveSport(sportId = state.sport) {
+  if (sportId === 'basketball') return SportRegistry.get('basketball') || BASKETBALL_SPORT;
+  return SportRegistry.get('cricket') || CRICKET_SPORT;
+}
+
+function getSportName(sportId = state.sport) {
+  return getActiveSport(sportId).name || (sportId === 'basketball' ? 'Basketball' : 'Cricket');
+}
+
+function getModeLabel(sportId = state.sport, modeId = state.mode) {
+  const sport = getActiveSport(sportId);
+  const modeObj = sport.modes.find((m) => m.id === modeId);
+  if (modeObj) return modeObj.label;
+  if (modeId === 'batting') return 'Batting';
+  if (modeId === 'bowling') return 'Bowling';
+  if (modeId === 'shooting') return 'Shooting';
+  if (modeId === 'layup') return 'Layup & Finish';
+  return modeId;
+}
+
 function getSubModeLabel() {
-  const modeObj = SPORT.modes.find((m) => m.id === state.mode);
+  const sport = getActiveSport();
+  const modeObj = sport.modes.find((m) => m.id === state.mode);
   const subObj = modeObj?.subModes.find((s) => s.id === state.subMode);
   return subObj ? subObj.label : state.subMode;
 }
 
-function getCricketOptions() {
+function getAnalysisOptions() {
   return {
+    sport: state.sport,
     mode: state.mode,
     subMode: state.subMode,
     handedness: state.handedness,
@@ -266,14 +338,19 @@ function resetTrailsAndHistory() {
 
 function pushTrailPoint(landmarks) {
   if (!Array.isArray(landmarks)) return;
-  const wristIdx =
-    state.mode === 'bowling'
-      ? state.handedness === 'right'
-        ? LANDMARKS.RIGHT_WRIST
-        : LANDMARKS.LEFT_WRIST
-      : state.handedness === 'right'
-      ? LANDMARKS.LEFT_WRIST
-      : LANDMARKS.RIGHT_WRIST;
+  let wristIdx;
+  if (state.sport === 'basketball') {
+    wristIdx = state.handedness === 'right' ? LANDMARKS.RIGHT_WRIST : LANDMARKS.LEFT_WRIST;
+  } else {
+    wristIdx =
+      state.mode === 'bowling'
+        ? state.handedness === 'right'
+          ? LANDMARKS.RIGHT_WRIST
+          : LANDMARKS.LEFT_WRIST
+        : state.handedness === 'right'
+        ? LANDMARKS.LEFT_WRIST
+        : LANDMARKS.RIGHT_WRIST;
+  }
   const wrist = landmarks[wristIdx];
   const nose = landmarks[LANDMARKS.NOSE];
   if (wrist && (wrist.visibility ?? 1) >= 0.35) {
@@ -333,7 +410,7 @@ function getActiveSource() {
 function buildHudBanner() {
   if (!state.recorder || !state.lastAnalysis) return null;
   return {
-    title: `FormLab · ${state.mode === 'bowling' ? 'Bowling' : 'Batting'} (${getSubModeLabel()})`,
+    title: `FormLab · ${getSportName()} ${getModeLabel()} (${getSubModeLabel()})`,
     phase: state.lastAnalysis.phase || '',
     score: state.lastAnalysis.overallScore,
     status: state.lastAnalysis.overallStatus,
@@ -353,6 +430,7 @@ function renderCurrentFrame() {
     draftAnnotation: drawing.getDraft(),
     options: {
       ...state.overlays,
+      sport: state.sport,
       cameraAngle: state.cameraAngle,
       mode: state.mode,
       handedness: state.handedness,
@@ -366,7 +444,7 @@ function analyzeAndApply(landmarks, timestampSec = 0, { updatePanelNow = false }
   state.lastLandmarks = landmarks || null;
   if (landmarks && landmarks.length > 0) {
     pushTrailPoint(landmarks);
-    const analysis = SPORT.analyzeFrame(landmarks, getCricketOptions());
+    const analysis = getActiveSport().analyzeFrame(landmarks, getAnalysisOptions());
     state.lastAnalysis = analysis;
     state.history.push({ time: timestampSec, landmarks, analysis });
     if (state.history.length > 120) state.history.shift();
@@ -386,10 +464,13 @@ function analyzeAndApply(landmarks, timestampSec = 0, { updatePanelNow = false }
 /* ---------------- Coaching Panel UI ---------------- */
 
 function renderCoachingPanel(analysis) {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const neutralAccent = isDark ? '#2FD184' : '#114B38';
+
   if (!analysis) {
     ui.scoreValue.textContent = '—';
     ui.scoreRingProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
-    ui.scoreRingProgress.style.stroke = '#0A84FF';
+    ui.scoreRingProgress.style.stroke = neutralAccent;
     ui.formStatusPill.className = 'form-status-pill status-neutral';
     ui.formStatusPill.textContent = state.sourceType === 'none' ? 'Ready' : 'No Player Seen';
     ui.phaseBadge.textContent = state.sourceType === 'none' ? 'Waiting for clip' : 'Step into frame';
@@ -406,7 +487,12 @@ function renderCoachingPanel(analysis) {
 
   const score = Math.max(0, Math.min(100, Math.round(analysis.overallScore ?? 0)));
   const status = analysis.overallStatus || (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix');
-  const ringColor = status === 'good' ? '#22C55E' : status === 'watch' ? '#F59E0B' : '#EF4444';
+  const ringColor =
+    status === 'good'
+      ? isDark ? '#2FD184' : '#1F9D68'
+      : status === 'watch'
+      ? isDark ? '#F0B443' : '#C98A1A'
+      : isDark ? '#F26368' : '#D93D43';
 
   ui.scoreValue.textContent = String(score);
   ui.scoreRingProgress.style.stroke = ringColor;
@@ -437,20 +523,47 @@ function renderCoachingPanel(analysis) {
     ui.scoreSummaryLine.textContent = 'All tracked joints are inside the ideal biomechanics range.';
   }
 
-  // ICC Bowling Elbow Delta banner
-  const elbowMetric = metrics.find((m) => m.id === 'bowling_elbow');
-  const deltaDeg =
-    state.sessionSummary?.elbowExtensionDeltaDeg ??
-    (typeof elbowMetric?.elbowFlexDelta === 'number' ? elbowMetric.elbowFlexDelta : null);
-  if (state.mode === 'bowling' && typeof deltaDeg === 'number' && Number.isFinite(deltaDeg)) {
-    const iccStatus = deltaDeg <= 15 ? 'good' : deltaDeg <= 20 ? 'watch' : 'fix';
-    ui.iccElbowBanner.hidden = false;
-    ui.iccElbowBanner.className = `icc-elbow-banner is-${iccStatus}`;
-    ui.iccElbowTitle.textContent = 'Arm Straightening (Flex → Release)';
-    ui.iccElbowValue.textContent = `${deltaDeg.toFixed(1)}°`;
-    ui.iccElbowLimit.textContent = deltaDeg <= 15 ? 'Within 15° ICC limit' : 'Exceeds 15° ICC limit';
+  // Sport-specific telemetry highlight banner
+  if (state.sport === 'basketball' && state.mode === 'shooting') {
+    const rel =
+      analysis.telemetry?.releaseAngleDeg ??
+      state.sessionSummary?.peakReleaseAngleDeg ??
+      metrics.find((m) => m.id === 'release_angle')?.value ??
+      null;
+    const arc =
+      analysis.telemetry?.projectedArcDeg ??
+      state.sessionSummary?.peakProjectedArcDeg ??
+      metrics.find((m) => m.id === 'shot_arc')?.value ??
+      null;
+
+    if (typeof rel === 'number' && Number.isFinite(rel) && typeof arc === 'number' && Number.isFinite(arc)) {
+      const arcStatus = arc >= 44 && arc <= 53 ? 'good' : arc >= 40 && arc <= 57 ? 'watch' : 'fix';
+      ui.iccElbowBanner.hidden = false;
+      ui.iccElbowBanner.className = `icc-elbow-banner is-${arcStatus}`;
+      ui.iccElbowTag.textContent = 'Shot Arc Telemetry';
+      ui.iccElbowTitle.textContent = 'Release → Projected Rim Arc';
+      ui.iccElbowValue.textContent = `${Math.round(rel)}° → ${Math.round(arc)}°`;
+      ui.iccElbowLimit.textContent =
+        arc >= 44 && arc <= 53 ? 'Ideal entry: 44°–53°' : arc < 44 ? 'Flat arc (ideal 44°–53°)' : 'Steep arc (ideal 44°–53°)';
+    } else {
+      ui.iccElbowBanner.hidden = true;
+    }
   } else {
-    ui.iccElbowBanner.hidden = true;
+    const elbowMetric = metrics.find((m) => m.id === 'bowling_elbow');
+    const deltaDeg =
+      state.sessionSummary?.elbowExtensionDeltaDeg ??
+      (typeof elbowMetric?.elbowFlexDelta === 'number' ? elbowMetric.elbowFlexDelta : null);
+    if (state.sport === 'cricket' && state.mode === 'bowling' && typeof deltaDeg === 'number' && Number.isFinite(deltaDeg)) {
+      const iccStatus = deltaDeg <= 15 ? 'good' : deltaDeg <= 20 ? 'watch' : 'fix';
+      ui.iccElbowBanner.hidden = false;
+      ui.iccElbowBanner.className = `icc-elbow-banner is-${iccStatus}`;
+      ui.iccElbowTag.textContent = 'ICC Elbow Rule';
+      ui.iccElbowTitle.textContent = 'Arm Straightening (Flex → Release)';
+      ui.iccElbowValue.textContent = `${deltaDeg.toFixed(1)}°`;
+      ui.iccElbowLimit.textContent = deltaDeg <= 15 ? 'Within 15° ICC limit' : 'Exceeds 15° ICC limit';
+    } else {
+      ui.iccElbowBanner.hidden = true;
+    }
   }
 
   // Status chips
@@ -692,6 +805,7 @@ function syncWorkspaceVisibility() {
   const hasAnalyzeSource = state.sourceType === 'video' || state.sourceType === 'demo';
   const hasLiveSource = state.sourceType === 'live';
 
+  ui.stageCard.classList.toggle('is-idle', state.sourceType === 'none');
   ui.emptyStateOverlay.hidden = !(isAnalyzeTab && !hasAnalyzeSource);
   ui.liveIdleOverlay.hidden = !(isLiveTab && !hasLiveSource);
 
@@ -739,10 +853,81 @@ function closeActiveSource({ keepTab = true } = {}) {
   if (keepTab) syncWorkspaceVisibility();
 }
 
-/* ---------------- Mode & Config Sync ---------------- */
+/* ---------------- Sport, Theme & Config Sync ---------------- */
+
+function applyTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  try {
+    localStorage.setItem('formlab_theme', next);
+  } catch (_) {}
+  if (ui.themeColorMeta) {
+    ui.themeColorMeta.setAttribute('content', next === 'dark' ? '#0B1310' : '#F6F3EB');
+  }
+  if (state.lastAnalysis || state.sourceType === 'none') {
+    renderCoachingPanel(state.lastAnalysis);
+  }
+}
+
+function rebuildModeControl() {
+  const sport = getActiveSport();
+  ui.modeControl.setAttribute('aria-label', `${sport.name} action`);
+  ui.modeControl.innerHTML = sport.modes
+    .map(
+      (m) =>
+        `<button type="button" class="seg-btn${m.id === state.mode ? ' is-active' : ''}" data-mode="${escapeHtml(m.id)}">${escapeHtml(m.label)}</button>`
+    )
+    .join('');
+}
+
+function syncSportCopy() {
+  const copy = SPORT_UI_COPY[state.sport] || SPORT_UI_COPY.cricket;
+  document.documentElement.dataset.sport = state.sport;
+  if (ui.brandSubtitle) ui.brandSubtitle.textContent = copy.subtitle;
+  if (ui.emptyTitle) ui.emptyTitle.textContent = copy.emptyTitle;
+  if (ui.emptyDesc) ui.emptyDesc.textContent = copy.emptyDesc;
+  if (ui.playerNameInput) ui.playerNameInput.placeholder = copy.playerPlaceholder;
+  if (ui.sessionNoteInput) ui.sessionNoteInput.placeholder = copy.notePlaceholder;
+
+  if (ui.btnDemoPrimary) {
+    ui.btnDemoPrimary.dataset.demoId = copy.demoPrimary.id;
+    ui.btnDemoPrimary.innerHTML = `${copy.demoPrimary.icon}<span id="demoPrimaryLabel">${escapeHtml(copy.demoPrimary.label)}</span>`;
+    ui.demoPrimaryLabel = $('demoPrimaryLabel');
+  }
+  if (ui.btnDemoSecondary) {
+    ui.btnDemoSecondary.dataset.demoId = copy.demoSecondary.id;
+    ui.btnDemoSecondary.innerHTML = `${copy.demoSecondary.icon}<span id="demoSecondaryLabel">${escapeHtml(copy.demoSecondary.label)}</span>`;
+    ui.demoSecondaryLabel = $('demoSecondaryLabel');
+  }
+
+  ui.sportSwitcher.querySelectorAll('[data-sport]').forEach((btn) => {
+    const active = btn.dataset.sport === state.sport;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function switchSport(sportId, { closeDemo = true } = {}) {
+  const next = sportId === 'basketball' ? 'basketball' : 'cricket';
+  const changed = state.sport !== next;
+  if (closeDemo && changed && state.sourceType === 'demo') {
+    closeActiveSource({ keepTab: true });
+  }
+  state.sport = next;
+  const sport = getActiveSport(next);
+  if (!sport.modes.some((m) => m.id === state.mode)) {
+    state.mode = sport.modes[0].id;
+    state.subMode = sport.modes[0].subModes[0].id;
+  }
+  rebuildModeControl();
+  syncSportCopy();
+  syncConfigButtons();
+  reanalyzeCurrentFrame();
+}
 
 function updateSubModeOptions() {
-  const modeObj = SPORT.modes.find((m) => m.id === state.mode) || SPORT.modes[0];
+  const sport = getActiveSport();
+  const modeObj = sport.modes.find((m) => m.id === state.mode) || sport.modes[0];
   ui.subModeSelect.innerHTML = modeObj.subModes
     .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`)
     .join('');
@@ -753,14 +938,13 @@ function updateSubModeOptions() {
 }
 
 function updateCameraTip() {
-  const angleObj = SPORT.cameraAngles.find((a) => a.id === state.cameraAngle) || SPORT.cameraAngles[0];
+  const sport = getActiveSport();
+  const angleObj = sport.cameraAngles.find((a) => a.id === state.cameraAngle) || sport.cameraAngles[0];
   ui.cameraTipText.textContent = `${angleObj.label} tip: ${angleObj.tip}`;
 }
 
 function syncConfigButtons() {
-  ui.modeControl.querySelectorAll('[data-mode]').forEach((b) => {
-    b.classList.toggle('is-active', b.dataset.mode === state.mode);
-  });
+  rebuildModeControl();
   ui.handednessControl.querySelectorAll('[data-hand]').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.hand === state.handedness);
   });
@@ -777,13 +961,15 @@ function reanalyzeCurrentFrame() {
     if (state.sourceType === 'demo') {
       buildDemoSummary();
     } else if (state.scannedFrames.length > 0) {
+      const sport = getActiveSport();
+      const opts = getAnalysisOptions();
       const recalculated = state.scannedFrames.map((f) => ({
         time: f.time,
         landmarks: f.landmarks,
-        analysis: SPORT.analyzeFrame(f.landmarks, getCricketOptions()),
+        analysis: sport.analyzeFrame(f.landmarks, opts),
       }));
       state.scannedFrames = recalculated;
-      renderSessionSummary(SPORT.summarizeSession(recalculated, getCricketOptions()));
+      renderSessionSummary(sport.summarizeSession(recalculated, opts));
     }
   } else {
     renderCurrentFrame();
@@ -798,19 +984,21 @@ function buildDemoSummary() {
   const wasPaused = demo.paused;
   demo.pause();
 
+  const sport = getActiveSport();
+  const opts = getAnalysisOptions();
   const records = [];
   const step = 1 / 20;
   for (let t = 0; t <= meta.duration; t += step) {
     demo.seek(t);
     const lm = demo.getCurrentLandmarks();
-    const analysis = SPORT.analyzeFrame(lm, { ...getCricketOptions(), history: records });
+    const analysis = sport.analyzeFrame(lm, { ...opts, history: records });
     records.push({ time: Number(t.toFixed(2)), landmarks: lm, analysis });
   }
 
   demo.seek(savedTime);
   if (!wasPaused) demo.play();
 
-  const summary = SPORT.summarizeSession(records, getCricketOptions());
+  const summary = sport.summarizeSession(records, opts);
   renderSessionSummary(summary);
 }
 
@@ -820,6 +1008,9 @@ function loadDemo(demoId) {
 
   demo.load(demoId);
   const meta = demo.getMeta();
+  if (meta.sport && meta.sport !== state.sport) {
+    switchSport(meta.sport, { closeDemo: false });
+  }
   state.mode = meta.mode;
   state.subMode = meta.subMode;
   state.handedness = meta.handedness;
@@ -965,8 +1156,8 @@ async function runFullAutoScan() {
       const done = () => {
         const res = poseEngine.detectVideoFrame(ui.sourceVideo, { smooth: true });
         if (res.landmarks) {
-          const analysis = SPORT.analyzeFrame(res.landmarks, {
-            ...getCricketOptions(),
+          const analysis = getActiveSport().analyzeFrame(res.landmarks, {
+            ...getAnalysisOptions(),
             history: state.scannedFrames,
           });
           state.scannedFrames.push({ time: Number(t.toFixed(2)), landmarks: res.landmarks, analysis });
@@ -995,7 +1186,7 @@ async function runFullAutoScan() {
   state.isScanning = false;
 
   if (state.scannedFrames.length > 0) {
-    const summary = SPORT.summarizeSession(state.scannedFrames, getCricketOptions());
+    const summary = getActiveSport().summarizeSession(state.scannedFrames, getAnalysisOptions());
     renderSessionSummary(summary);
     const jumpTarget = summary.keyFrames?.[0]?.time ?? 0;
     await seekVideoTo(jumpTarget);
@@ -1143,11 +1334,12 @@ async function refreshSessionsUI() {
           </div>
           <div class="session-body">
             <div class="session-title-row">
-              <h3 class="session-name">${escapeHtml(s.playerName || s.title || 'Cricket Session')}</h3>
+              <h3 class="session-name">${escapeHtml(s.playerName || s.title || `${getSportName(s.sport || 'cricket')} Session`)}</h3>
               <span class="session-date">${escapeHtml(dateStr)}</span>
             </div>
             <div class="session-tags">
-              <span class="session-tag">${escapeHtml(s.mode === 'batting' ? 'Batting' : 'Bowling')}</span>
+              <span class="session-tag">${escapeHtml(getSportName(s.sport || 'cricket'))}</span>
+              <span class="session-tag">${escapeHtml(getModeLabel(s.sport || 'cricket', s.mode))}</span>
               <span class="session-tag">${escapeHtml(s.subMode || '')}</span>
               <span class="session-tag">${escapeHtml(s.handedness === 'left' ? 'Left-Handed' : 'Right-Handed')}</span>
               <span class="session-tag">${escapeHtml(s.cameraAngle === 'front' ? 'Front-On' : 'Side-On')}</span>
@@ -1174,12 +1366,14 @@ async function refreshSessionsUI() {
     .join('');
 }
 
-function buildTextReport({ playerName = '', mode, subMode, handedness, cameraAngle, summary, analysis, note = '' }) {
+function buildTextReport({ playerName = '', sport = state.sport, mode, subMode, handedness, cameraAngle, summary, analysis, note = '' }) {
+  const sportLabel = getSportName(sport);
+  const modeLabel = getModeLabel(sport, mode);
   const lines = [
-    `FormLab Cricket Biomechanics Report`,
+    `FormLab ${sportLabel} Biomechanics Report`,
     `Date: ${new Date().toLocaleDateString()}`,
     playerName ? `Player: ${playerName}` : null,
-    `Action: ${mode === 'batting' ? 'Batting' : 'Bowling'} (${subMode}) · ${handedness === 'left' ? 'Left-Handed' : 'Right-Handed'} · ${cameraAngle === 'front' ? 'Front/Back-On' : 'Side-On'}`,
+    `Action: ${modeLabel} (${subMode}) · ${handedness === 'left' ? 'Left-Handed' : 'Right-Handed'} · ${cameraAngle === 'front' ? 'Front/Back-On' : 'Side-On'}`,
     `Overall Score: ${Math.round(summary?.overallScore ?? analysis?.overallScore ?? 0)}/100`,
     note ? `Coach Note: ${note}` : null,
     '',
@@ -1252,6 +1446,23 @@ function syncOverlayButtons() {
 /* ---------------- Event Listeners ---------------- */
 
 function bindEvents() {
+  // Sport switcher
+  ui.sportSwitcher.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sport]');
+    if (!btn) return;
+    if (btn.dataset.sport === state.sport) return;
+    switchSport(btn.dataset.sport);
+    showToast(`Switched to ${getSportName()} Biomechanics`);
+  });
+
+  // Theme toggle
+  if (ui.btnThemeToggle) {
+    ui.btnThemeToggle.addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    });
+  }
+
   // Primary tabs
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -1312,8 +1523,14 @@ function bindEvents() {
   ui.btnLaunchLive.addEventListener('click', () => startLiveCamera('environment'));
   ui.btnStartCamera.addEventListener('click', () => startLiveCamera('environment'));
   ui.btnStartCameraFront.addEventListener('click', () => startLiveCamera('user'));
-  ui.btnDemoBowling.addEventListener('click', () => loadDemo('bowling-demo'));
-  ui.btnDemoBatting.addEventListener('click', () => loadDemo('batting-demo'));
+  ui.btnDemoPrimary.addEventListener('click', () => {
+    const id = ui.btnDemoPrimary.dataset.demoId || 'bowling-demo';
+    loadDemo(id);
+  });
+  ui.btnDemoSecondary.addEventListener('click', () => {
+    const id = ui.btnDemoSecondary.dataset.demoId || 'batting-demo';
+    loadDemo(id);
+  });
   ui.btnExitSource.addEventListener('click', () => closeActiveSource());
 
   // Live controls
@@ -1471,7 +1688,7 @@ function bindEvents() {
   });
 
   ui.btnOpenSaveSession.addEventListener('click', () => {
-    ui.savePreviewMode.textContent = `Cricket · ${state.mode === 'batting' ? 'Batting' : 'Bowling'} (${getSubModeLabel()})`;
+    ui.savePreviewMode.textContent = `${getSportName()} · ${getModeLabel()} (${getSubModeLabel()})`;
     const sc = state.sessionSummary?.overallScore ?? state.lastAnalysis?.overallScore;
     ui.savePreviewScore.textContent = sc != null ? `Score: ${Math.round(sc)}/100` : 'Score: —';
     ui.saveSessionModal.hidden = false;
@@ -1498,10 +1715,10 @@ function bindEvents() {
       (score >= 80 ? 'good' : score >= 60 ? 'watch' : 'fix');
 
     await store.save({
-      title: state.sourceTitle || `${state.mode === 'batting' ? 'Batting' : 'Bowling'} Analysis`,
+      title: state.sourceTitle || `${getSportName()} ${getModeLabel()} Analysis`,
       playerName: ui.playerNameInput.value.trim(),
       note: ui.sessionNoteInput.value.trim(),
-      sport: 'cricket',
+      sport: state.sport,
       mode: state.mode,
       subMode: getSubModeLabel(),
       handedness: state.handedness,
@@ -1556,6 +1773,7 @@ function bindEvents() {
   // Copy full report
   ui.btnCopyReport.addEventListener('click', () => {
     const text = buildTextReport({
+      sport: state.sport,
       mode: state.mode,
       subMode: getSubModeLabel(),
       handedness: state.handedness,
@@ -1584,6 +1802,7 @@ function bindEvents() {
       if (s) {
         const text = buildTextReport({
           playerName: s.playerName,
+          sport: s.sport || 'cricket',
           mode: s.mode,
           subMode: s.subMode,
           handedness: s.handedness,
@@ -1624,6 +1843,8 @@ function registerServiceWorker() {
 }
 
 async function init() {
+  drawing.setColor('#E5484D');
+  syncSportCopy();
   syncConfigButtons();
   syncOverlayButtons();
   syncWorkspaceVisibility();

@@ -469,7 +469,9 @@ export class OverlayRenderer {
 
     // Helper instruction pill
     const helperText = isFrontOrBack
-      ? 'Front/Back-On: align center line with stumps'
+      ? opts.sport === 'basketball'
+        ? 'Front/Back-On: align center line with the hoop'
+        : 'Front/Back-On: align center line with stumps'
       : 'Side-On: keep full body head-to-feet inside frame';
     const fontSize = Math.max(11, Math.min(13, Math.round(dw * 0.02)));
     ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`;

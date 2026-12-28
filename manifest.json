@@ -1,11 +1,11 @@
 {
   "name": "FormLab — Cricket & Sports Biomechanics",
   "short_name": "FormLab",
-  "description": "Live & slow-motion cricket biomechanics analyzer with stick-skeleton tracking, joint angles, and actionable coaching fixes.",
+  "description": "Live & slow-motion cricket and basketball biomechanics analyzer with stick-skeleton tracking, joint angles, and actionable coaching fixes.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#F5F5F7",
-  "theme_color": "#0A84FF",
+  "background_color": "#F6F3EB",
+  "theme_color": "#114B38",
   "orientation": "any",
   "icons": [
     {
