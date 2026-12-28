@@ -256,21 +256,23 @@ const studio3d = ui.studio3dView ? new FrozenTurntableController(ui.studio3dView
 const viewer3D = null;
 let userPickedStudioSport = false;
 let videoManifest = { action: {}, orbit360: {} };
+let videoManifestPromise = null;
 
-async function loadVideoManifest() {
-  try {
-    const res = await fetch('./assets/videos/manifest.json', { cache: 'no-cache' });
-    if (res.ok) {
-      const data = await res.json();
+function loadVideoManifest() {
+  if (videoManifestPromise) return videoManifestPromise;
+  videoManifestPromise = fetch('./assets/videos/manifest.json', { cache: 'no-cache' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
       if (data && typeof data === 'object') {
         videoManifest = {
           action: data.action || {},
           orbit360: data.orbit360 || {},
         };
-        studio3d?.setOrbitManifest(videoManifest.orbit360);
       }
-    }
-  } catch (_) {}
+      return videoManifest;
+    })
+    .catch(() => videoManifest);
+  return videoManifestPromise;
 }
 const camera = new CameraManager();
 const demo = new DemoPlayer();
@@ -1509,15 +1511,19 @@ async function loadSampleVideoUrl(url, meta) {
   updatePlayPauseUI();
   updateTimelineUI();
   startLoop();
+  if (window.scrollY > 120) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   showToast(`Tracking real athlete video: ${meta.title}`, 'success');
 }
 
-function loadDemo(demoId) {
+async function loadDemo(demoId) {
+  await loadVideoManifest();
   const realVideoUrl = videoManifest.action?.[demoId];
   if (realVideoUrl) {
     demo.load(demoId);
     const meta = demo.getMeta();
-    loadSampleVideoUrl(realVideoUrl, meta);
+    await loadSampleVideoUrl(realVideoUrl, meta);
     return;
   }
   closeActiveSource({ keepTab: false });

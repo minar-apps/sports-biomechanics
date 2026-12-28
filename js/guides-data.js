@@ -82,9 +82,9 @@ export const SPORT_GUIDES = {
       alt: 'Real cricket fast bowler in side-on delivery stride with kinetic-chain callouts',
       footer: 'BRACED FRONT LEG · HIP-TO-SHOULDER SEPARATION · ≤15° ICC ARM EXTENSION',
       callouts: [
-        { num: '1', pinX: 356, pinY: 256, badgeX: 438, badgeY: 256, align: 'left', color: '#5CE1C6', title: 'BRACED FRONT KNEE', target: '158°–180° block' },
-        { num: '2', pinX: 300, pinY: 162, badgeX: 204, badgeY: 174, align: 'right', color: '#F5B942', title: 'TRUNK & FRONT ARM', target: 'Strong pull into ribs' },
-        { num: '3', pinX: 334, pinY: 74, badgeX: 438, badgeY: 72, align: 'left', color: '#5CE1C6', title: 'HIGH RELEASE ARC', target: '≤15° ICC flex delta' },
+        { num: '1', pinX: 355, pinY: 262, badgeX: 438, badgeY: 260, align: 'left', color: '#5CE1C6', title: 'BRACED FRONT KNEE', target: '158°–180° block' },
+        { num: '2', pinX: 340, pinY: 155, badgeX: 204, badgeY: 162, align: 'right', color: '#F5B942', title: 'TRUNK & FRONT ARM', target: 'Strong pull into ribs' },
+        { num: '3', pinX: 360, pinY: 36, badgeX: 438, badgeY: 54, align: 'left', color: '#5CE1C6', title: 'HIGH RELEASE ARC', target: '≤15° ICC flex delta' },
       ],
     }),
     phases: [
@@ -111,10 +111,11 @@ export const SPORT_GUIDES = {
         cue: 'Land your back foot parallel to the crease while hips begin turning forward and shoulders stay coiled back.',
         mistake: 'Rotating hips and shoulders together ("mixed action") drains power and stresses the lower back.',
         drill: 'Pause-at-BFF walk-throughs keeping your back shoulder pointing down the pitch.',
-        mediaHtml: buildPendingPhaseTile({
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/cricket-p2-backfoot.jpg',
+          alt: 'Real cricket fast bowler at back-foot contact and front-foot stride',
           badge: '2 · BACK-FOOT',
           angleTag: 'Hip-Shoulder Sep.',
-          focusLabel: 'Back-Foot Contact & Hip Lead',
         }),
       },
       {
@@ -140,10 +141,11 @@ export const SPORT_GUIDES = {
         cue: 'Let your bowling arm sweep naturally across your front hip and stride straight toward the batter.',
         mistake: 'Cutting off the follow-through short strains the shoulder and drops consistency.',
         drill: 'Run-through finishes: carry momentum cleanly 3 steps past the pop crease.',
-        mediaHtml: buildPendingPhaseTile({
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/cricket-p4-followthrough.jpg',
+          alt: 'Real cricket fast bowler in balanced follow-through',
           badge: '4 · FOLLOW-THROUGH',
           angleTag: 'Across Front Hip',
-          focusLabel: 'Full Balanced Follow-Through',
         }),
       },
     ],
@@ -222,9 +224,9 @@ export const SPORT_GUIDES = {
       alt: 'Real basketball player executing a textbook right-handed jump shot release with biomechanical callouts',
       footer: 'ONE-MOTION (CURRY) VS TWO-MOTION APEX (ALLEN) · 48°–57° RELEASE',
       callouts: [
-        { num: '1', pinX: 308, pinY: 238, badgeX: 204, badgeY: 248, align: 'right', color: '#F5B942', title: 'VERTICAL LEG DRIVE', target: '115°–142° load → rise' },
-        { num: '2', pinX: 336, pinY: 112, badgeX: 204, badgeY: 122, align: 'right', color: '#5CE1C6', title: 'STACKED ELBOW', target: '90° set · ≤10° flare' },
-        { num: '3', pinX: 376, pinY: 56, badgeX: 468, badgeY: 64, align: 'left', color: '#5CE1C6', title: 'HIGH GOOSENECK', target: '48°–57° launch arc' },
+        { num: '1', pinX: 280, pinY: 245, badgeX: 204, badgeY: 248, align: 'right', color: '#F5B942', title: 'VERTICAL LEG DRIVE', target: '115°–142° load → rise' },
+        { num: '2', pinX: 298, pinY: 68, badgeX: 204, badgeY: 96, align: 'right', color: '#5CE1C6', title: 'STACKED ELBOW', target: '90° set · ≤10° flare' },
+        { num: '3', pinX: 303, pinY: 35, badgeX: 438, badgeY: 54, align: 'left', color: '#5CE1C6', title: 'HIGH GOOSENECK', target: '48°–57° launch arc' },
       ],
     }),
     phases: [
@@ -281,10 +283,11 @@ export const SPORT_GUIDES = {
         cue: 'Snap your fingers softly downward into the rim and hold your gooseneck until the ball lands, staying balanced.',
         mistake: 'Dropping your shooting arm early ruins backspin and leaves shots short.',
         drill: 'Cookie-jar holds: freeze your follow-through on 20 straight free throws.',
-        mediaHtml: buildPendingPhaseTile({
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/basketball-p4-followthrough.jpg',
+          alt: 'Real basketball shooter holding gooseneck follow-through on balanced landing',
           badge: '4 · GOOSENECK',
           angleTag: 'Hold 1–2s',
-          focusLabel: 'Frozen Gooseneck & Soft Land',
         }),
       },
     ],
@@ -363,9 +366,9 @@ export const SPORT_GUIDES = {
       alt: 'Real volleyball outside hitter airborne spiking above the net with biomechanical callouts',
       footer: 'PENULTIMATE BLOCK JUMP · BOW-AND-ARROW TORQUE · ≥122% CONTACT REACH',
       callouts: [
-        { num: '1', pinX: 312, pinY: 274, badgeX: 204, badgeY: 278, align: 'right', color: '#F5B942', title: 'EXPLOSIVE LIFT', target: '105°–135° plant load' },
-        { num: '2', pinX: 344, pinY: 158, badgeX: 204, badgeY: 166, align: 'right', color: '#5CE1C6', title: 'CORE & GUIDE PULL', target: '30°–90° bow torque' },
-        { num: '3', pinX: 374, pinY: 36, badgeX: 204, badgeY: 56, align: 'right', color: '#5CE1C6', title: 'PEAK CONTACT REACH', target: '160°+ above net' },
+        { num: '1', pinX: 255, pinY: 222, badgeX: 196, badgeY: 242, align: 'right', color: '#F5B942', title: 'EXPLOSIVE LIFT', target: '105°–135° plant load' },
+        { num: '2', pinX: 262, pinY: 95, badgeX: 196, badgeY: 120, align: 'right', color: '#5CE1C6', title: 'CORE & GUIDE PULL', target: '30°–90° bow torque' },
+        { num: '3', pinX: 286, pinY: 32, badgeX: 432, badgeY: 54, align: 'left', color: '#5CE1C6', title: 'PEAK CONTACT REACH', target: '160°+ above net' },
       ],
     }),
     phases: [
@@ -422,10 +425,11 @@ export const SPORT_GUIDES = {
         cue: 'Sweep your hitting arm cleanly across your body and absorb the landing softly on both bent knees well clear of the net.',
         mistake: 'Landing stiffly on one leg multiplies knee ACL stress and risks touching the net.',
         drill: 'Stick-landing spikes: land on two bent feet and freeze silently for 2 seconds.',
-        mediaHtml: buildPendingPhaseTile({
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/volleyball-p4-landing.jpg',
+          alt: 'Real volleyball hitter completing spike follow-through and two-foot landing',
           badge: '4 · LANDING',
           angleTag: 'Soft 2-Foot Land',
-          focusLabel: 'Decelerate & Two-Foot Landing',
         }),
       },
     ],
@@ -504,9 +508,9 @@ export const SPORT_GUIDES = {
       alt: 'Real soccer striker executing an instep power drive with biomechanical callouts',
       footer: 'POWER DRIVE (RONALDO) VS CURLED FINESSE (MESSI) · BRACED PLANT KNEE',
       callouts: [
-        { num: '1', pinX: 330, pinY: 254, badgeX: 444, badgeY: 258, align: 'left', color: '#5CE1C6', title: 'BRACED PLANT KNEE', target: '130°–152° support' },
-        { num: '2', pinX: 266, pinY: 238, badgeX: 204, badgeY: 244, align: 'right', color: '#F5B942', title: 'KICKING-LEG WHIP', target: '≤98° coil → locked laces' },
-        { num: '3', pinX: 318, pinY: 126, badgeX: 444, badgeY: 108, align: 'left', color: '#5CE1C6', title: 'CHEST OVER BALL', target: '+6° to +22° low drive' },
+        { num: '1', pinX: 305, pinY: 235, badgeX: 204, badgeY: 252, align: 'right', color: '#5CE1C6', title: 'BRACED PLANT KNEE', target: '130°–152° support' },
+        { num: '2', pinX: 415, pinY: 258, badgeX: 454, badgeY: 256, align: 'left', color: '#F5B942', title: 'LOCKED-LACES CONTACT', target: '≤98° coil → instep whip' },
+        { num: '3', pinX: 295, pinY: 105, badgeX: 454, badgeY: 104, align: 'left', color: '#5CE1C6', title: 'CHEST OVER BALL', target: '+6° to +22° low drive' },
       ],
     }),
     phases: [
@@ -563,10 +567,11 @@ export const SPORT_GUIDES = {
         cue: 'Drive your kicking leg cleanly toward the target and allow your momentum to hop gently onto your striking foot.',
         mistake: 'Stopping the swing at the ball robs distance and accuracy.',
         drill: 'Strike-and-hop reps: land softly 1 step forward on your kicking foot.',
-        mediaHtml: buildPendingPhaseTile({
+        mediaHtml: buildRealPhasePhoto({
+          src: './assets/guides/soccer-p4-followthrough.jpg',
+          alt: 'Real soccer striker in full power follow-through',
           badge: '4 · FOLLOW',
           angleTag: 'Swing Through',
-          focusLabel: 'Target Follow-Through & Hop Land',
         }),
       },
     ],

@@ -1,4 +1,8 @@
 {
-  "action": {},
-  "orbit360": {}
+  "action": {
+    "bowling-demo": "./assets/videos/cricket-bowling-action.mp4",
+    "basketball-jumpshot": "./assets/videos/basketball-jumpshot-action.mp4",
+    "volleyball-spike": "./assets/videos/volleyball-spike-action.mp4",
+    "soccer-instep": "./assets/videos/soccer-instep-action.mp4"
+  }
 }

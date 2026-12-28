@@ -1,65 +1,104 @@
 /**
- * FormLab v4.1 — Real-Person Frozen 360° Studio
- * Zero stick/mannequin models.
- * - When a real frozen 360° bullet-time MP4 is present in assets/videos/manifest.json
- *   (orbit360.<sport>), dragging left/right smoothly scrubs 0°–360° around the real frozen athlete.
- * - Otherwise displays verified real-athlete angle photographs (Front / 3/4 / Side)
- *   with toggleable biomechanics alignment overlays and angle-specific coaching cues.
+ * FormLab v4.2 — Real-Athlete Form Studio (Frame-by-Frame Action Scrubber)
+ * Honest, real-video action study for Cricket, Basketball, Volleyball & Soccer.
+ * Drag horizontally across the video, slide the timeline, step frame-by-frame,
+ * or tap phase markers to jump directly to exact biomechanical moments.
+ * Zero fake 360° orbits and zero stick/mannequin models.
  */
 
-export const STUDIO_3D_POSES = {
+export const FORM_STUDIO_CLIPS = {
+  cricket: {
+    id: 'cricket',
+    sport: 'Cricket',
+    title: 'Fast Bowling Action — Frame-by-Frame Study',
+    subtitle:
+      'Scrub smoothly through the real slow-motion bowling delivery or tap a phase marker to inspect gather, back-foot contact, braced release, and follow-through.',
+    videoUrl: './assets/videos/cricket-bowling-action.mp4',
+    poster: './assets/guides/cricket-p3-release.jpg',
+    phases: [
+      {
+        num: '1',
+        label: 'Gather',
+        time: 1.0,
+        target: 'Eyes locked · Side-on',
+        cue: 'Coil smoothly side-on with shoulders rotated, back toe grounded, and bowling hand tucked close under your chin.',
+        mistake: 'Dropping the front arm early opens the chest too soon and drains pace.',
+        drill: '10 slow walk-in gathers pausing with front elbow pointing down the pitch.',
+      },
+      {
+        num: '2',
+        label: 'Back-Foot',
+        time: 2.5,
+        target: 'Hip-shoulder separation',
+        cue: 'Front arm leads forward toward target as hips drive into the crease while shoulders stay coiled back.',
+        mistake: 'Rotating hips and shoulders together ("mixed action") leaks speed and strains the lower back.',
+        drill: 'Pause-at-BFF walk-throughs keeping your back shoulder pointing down the pitch.',
+      },
+      {
+        num: '3',
+        label: 'Release',
+        time: 4.0,
+        target: '158°–180° front brace',
+        cue: 'Plant a straight, braced front leg and release tall at 12 o’clock past your ear within the 15° ICC flex limit.',
+        mistake: 'Collapsing the front knee sinks hips down and drops pace & bounce.',
+        drill: '3-step stiff-leg release drills brushing bicep lightly against the ear.',
+      },
+      {
+        num: '4',
+        label: 'Follow-Through',
+        time: 6.0,
+        target: 'Sweep across front hip',
+        cue: 'Let your bowling arm decelerate cleanly down across your front hip while carrying momentum straight down the pitch.',
+        mistake: 'Stopping the follow-through short puts braking stress on the shoulder.',
+        drill: 'Run-through finishes striding 3 relaxed steps past the pop crease.',
+      },
+    ],
+  },
+
   basketball: {
     id: 'basketball',
     sport: 'Basketball',
-    title: 'Jump Shot Release (Frozen Apex)',
+    title: 'Jump Shot Mechanics — Frame-by-Frame Study',
     subtitle:
-      'Real shooter frozen at peak release — inspect verified front, 3/4, and side angles (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
-    athleteTag: 'Peak Jump Shot Release Reference',
-    angles: [
+      'Scrub smoothly through the real jump shot or tap a phase marker to inspect knee load, stacked 90° elbow set point, high release, and gooseneck follow-through.',
+    videoUrl: './assets/videos/basketball-jumpshot-action.mp4',
+    poster: './assets/guides/basketball-p3-release.jpg',
+    phases: [
       {
-        deg: 0,
-        label: 'Front (0°)',
-        shortLabel: 'Front',
-        src: './assets/studio3d/basketball-0.jpg',
-        focus: 'Elbow Stack & Squareness',
-        cue: 'Check that the shooting wrist, elbow, and hip sit in one clean vertical plane directly beneath the ball.',
-        metrics: ['≤10° Elbow Flare', 'Shoulders Level', 'Feet Shoulder-Width'],
-        overlaySvg: `
-          <line x1="336" y1="68" x2="336" y2="420" stroke="#5CE1C6" stroke-width="2" stroke-dasharray="6 5" opacity="0.82"/>
-          <circle cx="336" cy="144" r="10" fill="none" stroke="#F5B942" stroke-width="2.2"/>
-          <rect x="358" y="128" rx="7" width="146" height="30" fill="rgba(8,12,16,0.82)" stroke="rgba(92,225,198,0.45)" stroke-width="1"/>
-          <text x="369" y="147" fill="#7AF0D8" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">Stacked elbow plane</text>
-        `,
+        num: '1',
+        label: 'Load',
+        time: 0.5,
+        target: '115°–142° knee dip',
+        cue: 'Balanced shoulder-width stance with hips dropped athletic and ball resting calmly in the shooting pocket.',
+        mistake: 'Standing stiff-legged forces arms to heave the ball and breaks deep range.',
+        drill: 'Catch-and-dip holds: freeze the loaded pocket for 1 second on 15 reps.',
       },
       {
-        deg: 60,
-        label: '3/4 Front (60°)',
-        shortLabel: '3/4 R',
-        src: './assets/studio3d/basketball-60.jpg',
-        focus: 'Ball-to-Rim Sightline',
-        cue: 'Verify eyes stay locked on the rim past the shooting forearm — the ball sits above the brow without blocking vision.',
-        metrics: ['Eyebrow+ Set Point', 'Straight Lift Path', 'No Head Tilt'],
-        overlaySvg: `
-          <line x1="255" y1="128" x2="508" y2="96" stroke="#F5B942" stroke-width="2" stroke-dasharray="6 5" opacity="0.82"/>
-          <rect x="434" y="64" rx="7" width="140" height="30" fill="rgba(8,12,16,0.82)" stroke="rgba(245,185,66,0.45)" stroke-width="1"/>
-          <text x="445" y="83" fill="#FCD27A" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">Clear rim sightline</text>
-        `,
+        num: '2',
+        label: 'Set Point',
+        time: 2.0,
+        target: '90° stacked elbow',
+        cue: 'Rise smoothly onto toes as the ball climbs past your eye with the shooting elbow stacked directly under the ball.',
+        mistake: 'Flaring the elbow outward causes misses to drift left and right.',
+        drill: 'Wall-plane lifts keeping wrist, elbow, and eyebrow lined straight.',
       },
       {
-        deg: 120,
-        label: 'Side-On (120°)',
-        shortLabel: 'Side',
-        src: './assets/studio3d/basketball-120.jpg',
-        focus: 'Launch Arc & Upright Torso',
-        cue: 'Measure the upward rainbow launch path (48°–57°) and notice the calm upright spine without falling backward.',
-        metrics: ['48°–57° Launch Arc', '44°–53° Entry Angle', 'Soft Knee Extension'],
-        overlaySvg: `
-          <line x1="285" y1="145" x2="495" y2="145" stroke="rgba(255,255,255,0.42)" stroke-width="1.6" stroke-dasharray="5 5"/>
-          <line x1="285" y1="145" x2="445" y2="30" stroke="#5CE1C6" stroke-width="2.4" stroke-dasharray="6 4"/>
-          <path d="M350 145A65 65 0 0 0 334 109" fill="none" stroke="#F5B942" stroke-width="2.2"/>
-          <rect x="364" y="102" rx="7" width="128" height="30" fill="rgba(8,12,16,0.84)" stroke="rgba(245,185,66,0.5)" stroke-width="1"/>
-          <text x="375" y="121" fill="#FCD27A" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">52° rainbow arc</text>
-        `,
+        num: '3',
+        label: 'Release',
+        time: 3.5,
+        target: '48°–57° launch arc',
+        cue: 'Extend vertically at peak jump with full elbow extension launching the ball upward on a soft rainbow arc.',
+        mistake: 'Pushing flat from the chest shrinks the effective rim opening.',
+        drill: 'High-arc form shooting launching over an imaginary tall pole in front of you.',
+      },
+      {
+        num: '4',
+        label: 'Gooseneck',
+        time: 4.0,
+        target: 'Hold 1–2s · Balanced land',
+        cue: 'Freeze your snapped wrist ("hand in cookie jar") while landing softly on both feet in balance.',
+        mistake: 'Dropping the shooting arm early kills backspin and leaves shots short.',
+        drill: 'Cookie-jar holds on 20 straight free throws.',
       },
     ],
   },
@@ -67,77 +106,47 @@ export const STUDIO_3D_POSES = {
   volleyball: {
     id: 'volleyball',
     sport: 'Volleyball',
-    title: 'Airborne Bow-and-Arrow Load',
+    title: 'Spike Sequence — Frame-by-Frame Study',
     subtitle:
-      'Real outside hitter frozen mid-air in the bow-and-arrow load — inspect front & side angles (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
-    athleteTag: 'High-Elbow Bow Torque Reference',
-    angles: [
+      'Scrub smoothly through the real volleyball spike or jump directly to penultimate stance, bow-and-arrow draw, peak overhead contact, and balanced two-foot landing.',
+    videoUrl: './assets/videos/volleyball-spike-action.mp4',
+    poster: './assets/guides/volleyball-p3-spike.jpg',
+    phases: [
       {
-        deg: 0,
-        label: 'Front (0°)',
-        shortLabel: 'Front',
-        src: './assets/studio3d/volleyball-0.jpg',
-        focus: 'Chest Openness & Shoulder Tilt',
-        cue: 'Check that shoulders tilt naturally with the guide arm tracking higher than the hitting shoulder to load core torque.',
-        metrics: ['Guide Arm Elevated', 'Shoulders Separated', 'Eyes Locked on Ball'],
-        overlaySvg: `
-          <line x1="245" y1="154" x2="395" y2="128" stroke="#5CE1C6" stroke-width="2" stroke-dasharray="6 4"/>
-          <rect x="408" y="114" rx="7" width="142" height="30" fill="rgba(8,12,16,0.82)" stroke="rgba(92,225,198,0.45)" stroke-width="1"/>
-          <text x="419" y="133" fill="#7AF0D8" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">Loaded shoulder tilt</text>
-        `,
+        num: '1',
+        label: 'Stance',
+        time: 4.0,
+        target: '105°–135° plant load',
+        cue: 'Deep penultimate knee bend with both arms swept sharply back behind hips to convert approach speed into vertical lift.',
+        mistake: 'Jumping flat-footed steals 3–5 inches from your attack height.',
+        drill: '3×6 penultimate block jumps driving both hands high overhead.',
       },
       {
-        deg: 90,
-        label: 'Side-On (90°)',
-        shortLabel: 'Side',
-        src: './assets/studio3d/volleyball-90.jpg',
-        focus: 'High Bow Elbow Draw',
-        cue: 'The hitting elbow sits high behind the ear (30°–90° flexion) above shoulder height — never dropped near the ribs.',
-        metrics: ['30°–90° Bow Elbow', '≥90° Shoulder Lift', 'Mid-Air Arch Control'],
-        overlaySvg: `
-          <circle cx="268" cy="144" r="18" fill="none" stroke="#F5B942" stroke-width="2.2"/>
-          <rect x="78" y="128" rx="7" width="154" height="30" fill="rgba(8,12,16,0.84)" stroke="rgba(245,185,66,0.5)" stroke-width="1"/>
-          <text x="90" y="147" fill="#FCD27A" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">High bow-and-arrow</text>
-        `,
-      },
-    ],
-  },
-
-  cricket: {
-    id: 'cricket',
-    sport: 'Cricket',
-    title: 'Fast Bowling Delivery Release',
-    subtitle:
-      'Real fast bowler frozen at peak 12 o’clock release — inspect front & side-on views (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
-    athleteTag: 'Side-On Braced Release Reference',
-    angles: [
-      {
-        deg: 0,
-        label: 'Front (0°)',
-        shortLabel: 'Front',
-        src: './assets/studio3d/cricket-0.jpg',
-        focus: 'Vertical 12 o’Clock Release',
-        cue: 'From the batter’s view, check that the bowling arm brushes close to the ear with eyes level and zero fall-away.',
-        metrics: ['Close-to-Ear Release', '≤15° ICC Flex Delta', 'Head Steady'],
-        overlaySvg: `
-          <line x1="320" y1="36" x2="320" y2="416" stroke="#5CE1C6" stroke-width="2" stroke-dasharray="6 5"/>
-          <rect x="342" y="64" rx="7" width="148" height="30" fill="rgba(8,12,16,0.82)" stroke="rgba(92,225,198,0.45)" stroke-width="1"/>
-          <text x="354" y="83" fill="#7AF0D8" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">Vertical release axis</text>
-        `,
+        num: '2',
+        label: 'The Bow',
+        time: 4.5,
+        target: '30°–90° high bow draw',
+        cue: 'Open chest in mid-air, point your guide arm up toward the ball, and pull your hitting elbow high behind your ear.',
+        mistake: 'Dropping the elbow below shoulder height kills torque and strains the shoulder.',
+        drill: '20 wall bow draws pulling elbow high behind ear while pointing guide hand tall.',
       },
       {
-        deg: 90,
-        label: 'Side-On (90°)',
-        shortLabel: 'Side',
-        src: './assets/studio3d/cricket-90.jpg',
-        focus: 'Braced Front Knee Block',
-        cue: 'Verify the straight front leg (158°–180°) slamming firmly on the heel to whip trunk speed up into the bowling hand.',
-        metrics: ['158°–180° Front Knee', 'Tall Release Height', 'Full Hip-Shoulder Whip'],
-        overlaySvg: `
-          <circle cx="354" cy="306" r="22" fill="none" stroke="#F5B942" stroke-width="2.2"/>
-          <rect x="388" y="290" rx="7" width="146" height="30" fill="rgba(8,12,16,0.84)" stroke="rgba(245,185,66,0.5)" stroke-width="1"/>
-          <text x="400" y="309" fill="#FCD27A" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">170° braced knee</text>
-        `,
+        num: '3',
+        label: 'Peak Spike',
+        time: 5.0,
+        target: '160°+ overhead reach',
+        cue: 'Pull the guide arm into your ribs to fire your hitting shoulder overhead, contacting high and in front with a wrist snap.',
+        mistake: 'Swinging late behind your head arches the lower back and cuts downward angle.',
+        drill: 'High-reach self-toss snaps over a raised rope.',
+      },
+      {
+        num: '4',
+        label: 'Landing',
+        time: 6.0,
+        target: 'Soft 2-foot land',
+        cue: 'Decelerate your hitting arm cleanly and absorb landing softly on both bent knees well clear of the net.',
+        mistake: 'Stiff single-leg landings multiply knee stress and slow rally recovery.',
+        drill: 'Stick-landing spikes freezing silently on two bent feet for 2 seconds.',
       },
     ],
   },
@@ -145,385 +154,356 @@ export const STUDIO_3D_POSES = {
   soccer: {
     id: 'soccer',
     sport: 'Soccer',
-    title: 'Instep Power Strike Contact',
+    title: 'Instep Power Strike — Frame-by-Frame Study',
     subtitle:
-      'Real striker frozen at locked-laces contact — inspect front & side views (full smooth 360° orbit activates automatically once the frozen orbit MP4 is added).',
-    athleteTag: 'Driven Instep Strike Reference',
-    angles: [
+      'Scrub smoothly through the real instep strike or jump to plant foot, backswing coil, locked-laces contact, and power follow-through.',
+    videoUrl: './assets/videos/soccer-instep-action.mp4',
+    poster: './assets/guides/soccer-p3-contact.jpg',
+    phases: [
       {
-        deg: 0,
-        label: 'Front (0°)',
-        shortLabel: 'Front',
-        src: './assets/studio3d/soccer-0.jpg',
-        focus: 'Plant Foot & Balance Arm',
-        cue: 'Verify the plant foot sits cleanly beside the ball while the opposite balance arm opens wide to stabilize torso torque.',
-        metrics: ['5–10 cm Beside Ball', 'Wide Balance Arm', 'Eyes Locked on Ball'],
-        overlaySvg: `
-          <line x1="250" y1="365" x2="395" y2="365" stroke="#5CE1C6" stroke-width="2" stroke-dasharray="5 4"/>
-          <rect x="410" y="350" rx="7" width="138" height="30" fill="rgba(8,12,16,0.82)" stroke="rgba(92,225,198,0.45)" stroke-width="1"/>
-          <text x="422" y="369" fill="#7AF0D8" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">Level plant spacing</text>
-        `,
+        num: '1',
+        label: 'Plant',
+        time: 3.0,
+        target: '130°–152° support knee',
+        cue: 'Approach on a slight angle and plant your support foot firmly beside the ball pointing at your target.',
+        mistake: 'Planting too far behind the ball forces you to lean back and sky the shot.',
+        drill: 'Freeze-plant 3-step run-ups checking plant toes aim dead straight.',
       },
       {
-        deg: 90,
-        label: 'Side-On (90°)',
-        shortLabel: 'Side',
-        src: './assets/studio3d/soccer-90.jpg',
-        focus: 'Chest Over Ball Lean',
-        cue: 'The torso leans forward (+6° to +22°) directly over the ball while the kicking ankle locks toes-down on the laces.',
-        metrics: ['+6° to +22° Forward Lean', 'Locked Toes-Down', 'Low Driven Trajectory'],
-        overlaySvg: `
-          <line x1="358" y1="90" x2="358" y2="390" stroke="rgba(255,255,255,0.35)" stroke-dasharray="5 5"/>
-          <rect x="380" y="138" rx="7" width="144" height="30" fill="rgba(8,12,16,0.84)" stroke="rgba(245,185,66,0.5)" stroke-width="1"/>
-          <text x="392" y="157" fill="#FCD27A" font-size="11.5" font-weight="700" font-family="system-ui,-apple-system,sans-serif">Chest over the ball</text>
-        `,
+        num: '2',
+        label: 'Coil',
+        time: 3.5,
+        target: '≤98° heel-to-glute coil',
+        cue: 'Coil your kicking heel sharply back behind your hip while opening your balance arm wide to stabilize torque.',
+        mistake: 'Swinging a stiff straight leg kills lower-leg whip velocity.',
+        drill: 'Hip-snap shadow swings pausing briefly at peak heel coil.',
+      },
+      {
+        num: '3',
+        label: 'Contact',
+        time: 4.0,
+        target: '+6° to +22° chest lean',
+        cue: 'Stack your chest right over the ball and strike through the center with ankle locked toes-down on the laces.',
+        mistake: 'Floppy ankle or leaning backward sends power drives over the crossbar.',
+        drill: 'Low-bar driven targets keeping 15 crisp strikes below waist height.',
+      },
+      {
+        num: '4',
+        label: 'Follow-Through',
+        time: 4.5,
+        target: 'Swing toward target',
+        cue: 'Drive your kicking leg cleanly forward and upward toward the target as the ball launches cleanly off your laces.',
+        mistake: 'Cutting off the swing at contact robs both distance and accuracy.',
+        drill: 'Strike-and-hop reps landing smoothly 1 step forward on the striking foot.',
       },
     ],
   },
 };
 
+const FRAME_STEP = 1 / 30;
+
+function fmtSec(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0.00s';
+  return `${sec.toFixed(2)}s`;
+}
+
 export class FrozenTurntableController {
   constructor(rootEl) {
     this.root = rootEl;
-    this.sportId = 'basketball';
-    this.orbitVideos = {};
-    this.isVideoOrbit = false;
-    this.orbitDeg = 0;
-    this.angleIndex = 0;
-    this.showOverlay = true;
-    this.autoTimer = null;
+    this.sportId = 'cricket';
+    this.playbackRate = 0.5;
     this.dragStartX = null;
-    this.dragAccum = 0;
-    this.preloaded = new Set();
+    this.dragStartTime = 0;
+    this.activePhaseIdx = 0;
 
     if (this.root) {
       this._renderShell();
       this._bindEvents();
-      this.setSport('basketball');
+      this.setSport('cricket');
     }
   }
 
-  setOrbitManifest(orbitMap = {}) {
-    this.orbitVideos = orbitMap || {};
-    this.setSport(this.sportId);
-  }
-
-  _preload(pose) {
-    for (const a of pose.angles) {
-      if (this.preloaded.has(a.src)) continue;
-      this.preloaded.add(a.src);
-      const img = new Image();
-      img.src = a.src;
-    }
+  setOrbitManifest() {
+    // No fake orbit manifest needed — Form Studio scrubs the real action videos directly.
   }
 
   _renderShell() {
     this.root.innerHTML = `
       <div class="turntable-header">
         <div>
-          <span class="telemetry-micro-label">FROZEN REAL-ATHLETE STUDIO · NO STICK FIGURES</span>
-          <h2 class="sessions-title" id="ttTitle">Jump Shot Release</h2>
-          <p class="sessions-subtitle" id="ttSubtitle"></p>
+          <span class="telemetry-micro-label">REAL-ATHLETE ACTION SCRUBBER · FRAME BY FRAME</span>
+          <h2 class="sessions-title" id="fsTitle">Form Studio</h2>
+          <p class="sessions-subtitle" id="fsSubtitle"></p>
         </div>
-        <div class="guides-sport-pills" id="ttSportPills" role="group" aria-label="Select frozen athlete pose">
-          <button type="button" class="sport-pill is-active" data-tt-sport="basketball">Basketball</button>
-          <button type="button" class="sport-pill" data-tt-sport="volleyball">Volleyball</button>
-          <button type="button" class="sport-pill" data-tt-sport="cricket">Cricket</button>
-          <button type="button" class="sport-pill" data-tt-sport="soccer">Soccer</button>
+        <div class="guides-sport-pills" id="fsSportPills" role="group" aria-label="Select sport action clip">
+          <button type="button" class="sport-pill is-active" data-fs-sport="cricket">Cricket</button>
+          <button type="button" class="sport-pill" data-fs-sport="basketball">Basketball</button>
+          <button type="button" class="sport-pill" data-fs-sport="volleyball">Volleyball</button>
+          <button type="button" class="sport-pill" data-fs-sport="soccer">Soccer</button>
         </div>
       </div>
 
       <div class="turntable-grid">
         <div class="turntable-stage-card">
-          <div class="turntable-viewport" id="ttViewport" role="region" aria-label="Frozen real-athlete view — drag left or right to orbit">
-            <img id="ttImage" class="turntable-img" alt="" draggable="false" />
-            <video id="ttVideo" class="turntable-video" playsinline muted loop preload="auto" hidden></video>
-            <svg id="ttOverlay" class="turntable-overlay-svg" viewBox="0 0 640 480" fill="none" aria-hidden="true"></svg>
+          <div class="turntable-viewport form-studio-viewport" id="fsViewport" role="region" aria-label="Real-athlete action scrubber — drag left or right to scrub frames">
+            <video id="fsVideo" class="turntable-video form-studio-video" playsinline muted loop preload="auto"></video>
 
             <div class="turntable-hud-top">
-              <span class="tt-compass-pill" id="ttCompassPill">0° · Front</span>
-              <span class="tt-drag-hint" id="ttDragHint">Real Athlete · Drag or Tap Angles</span>
+              <span class="tt-compass-pill" id="fsTimePill">0.00s / 8.00s</span>
+              <span class="tt-drag-hint">Drag Left / Right to Scrub Action</span>
             </div>
 
             <div class="turntable-hud-bottom">
-              <div class="tt-angle-pills" id="ttAnglePills" role="group" aria-label="Jump to camera angle"></div>
+              <div class="tt-angle-pills" id="fsPhasePills" role="group" aria-label="Jump to biomechanical phase"></div>
               <div class="tt-util-btns">
-                <button type="button" class="orbit-pill is-active" id="ttBtnLines" aria-pressed="true">Lines</button>
-                <button type="button" class="orbit-pill" id="ttBtnAuto" aria-pressed="false">Auto-Cycle</button>
+                <button type="button" class="orbit-pill" id="fsBtnPlay">Play</button>
+                <button type="button" class="orbit-pill" id="fsBtnBack">−1f</button>
+                <button type="button" class="orbit-pill" id="fsBtnFwd">+1f</button>
+                <button type="button" class="orbit-pill is-active" id="fsBtnSpeed">0.5×</button>
               </div>
             </div>
           </div>
         </div>
 
         <aside class="panel-card turntable-info-card">
-          <span class="guide-kicker" id="ttAthleteTag"></span>
-          <h3 class="turntable-focus-title" id="ttFocusTitle"></h3>
-          <p class="turntable-focus-cue" id="ttFocusCue"></p>
-          <div class="archetype-metrics" id="ttMetrics"></div>
+          <span class="guide-kicker" id="fsPhaseTag">PHASE 1</span>
+          <h3 class="turntable-focus-title" id="fsPhaseTitle"></h3>
+          <div class="archetype-metrics" id="fsPhaseTarget"></div>
+          <p class="turntable-focus-cue" id="fsPhaseCue"></p>
+          <div class="checkpoint-row is-fault">
+            <span class="cp-badge">✕ Fault</span>
+            <p id="fsPhaseMistake"></p>
+          </div>
+          <div class="metric-drill-box"><strong>Quick Drill:</strong> <span id="fsPhaseDrill"></span></div>
+
           <div class="tt-scrubber-box">
             <div class="tt-scrubber-label">
-              <span id="ttScrubLabel">Verified Angle</span>
-              <strong id="ttScrubDeg">0°</strong>
+              <span>Scrub Timeline</span>
+              <strong id="fsScrubTime">0.00s</strong>
             </div>
-            <input type="range" id="ttRange" class="timeline-scrubber" min="0" max="2" step="1" value="0" aria-label="Orbit angle slider" />
+            <input type="range" id="fsRange" class="timeline-scrubber" min="0" max="800" step="1" value="0" aria-label="Scrub action timeline" />
           </div>
-          <p class="tt-note" id="ttNote">Drop a frozen 360° orbit MP4 into <code>assets/videos/</code> to unlock continuous 0°–360° scrubbing around the real athlete.</p>
         </aside>
       </div>
     `;
 
     this.els = {
-      title: this.root.querySelector('#ttTitle'),
-      subtitle: this.root.querySelector('#ttSubtitle'),
-      sportPills: this.root.querySelector('#ttSportPills'),
-      viewport: this.root.querySelector('#ttViewport'),
-      image: this.root.querySelector('#ttImage'),
-      video: this.root.querySelector('#ttVideo'),
-      overlay: this.root.querySelector('#ttOverlay'),
-      compass: this.root.querySelector('#ttCompassPill'),
-      dragHint: this.root.querySelector('#ttDragHint'),
-      anglePills: this.root.querySelector('#ttAnglePills'),
-      btnLines: this.root.querySelector('#ttBtnLines'),
-      btnAuto: this.root.querySelector('#ttBtnAuto'),
-      athleteTag: this.root.querySelector('#ttAthleteTag'),
-      focusTitle: this.root.querySelector('#ttFocusTitle'),
-      focusCue: this.root.querySelector('#ttFocusCue'),
-      metrics: this.root.querySelector('#ttMetrics'),
-      scrubLabel: this.root.querySelector('#ttScrubLabel'),
-      scrubDeg: this.root.querySelector('#ttScrubDeg'),
-      range: this.root.querySelector('#ttRange'),
-      note: this.root.querySelector('#ttNote'),
+      title: this.root.querySelector('#fsTitle'),
+      subtitle: this.root.querySelector('#fsSubtitle'),
+      sportPills: this.root.querySelector('#fsSportPills'),
+      viewport: this.root.querySelector('#fsViewport'),
+      video: this.root.querySelector('#fsVideo'),
+      timePill: this.root.querySelector('#fsTimePill'),
+      phasePills: this.root.querySelector('#fsPhasePills'),
+      btnPlay: this.root.querySelector('#fsBtnPlay'),
+      btnBack: this.root.querySelector('#fsBtnBack'),
+      btnFwd: this.root.querySelector('#fsBtnFwd'),
+      btnSpeed: this.root.querySelector('#fsBtnSpeed'),
+      phaseTag: this.root.querySelector('#fsPhaseTag'),
+      phaseTitle: this.root.querySelector('#fsPhaseTitle'),
+      phaseTarget: this.root.querySelector('#fsPhaseTarget'),
+      phaseCue: this.root.querySelector('#fsPhaseCue'),
+      phaseMistake: this.root.querySelector('#fsPhaseMistake'),
+      phaseDrill: this.root.querySelector('#fsPhaseDrill'),
+      scrubTime: this.root.querySelector('#fsScrubTime'),
+      range: this.root.querySelector('#fsRange'),
     };
   }
 
   _bindEvents() {
     this.els.sportPills.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-tt-sport]');
+      const btn = e.target.closest('[data-fs-sport]');
       if (!btn) return;
-      this.setSport(btn.dataset.ttSport);
+      this.setSport(btn.dataset.fsSport);
     });
 
-    this.els.anglePills.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-tt-idx]');
-      if (btn) {
-        this.stopAuto();
-        this.setAngleIndex(Number(btn.dataset.ttIdx));
-        return;
+    this.els.phasePills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fs-phase]');
+      if (!btn) return;
+      this.jumpToPhase(Number(btn.dataset.fsPhase));
+    });
+
+    this.els.btnPlay.addEventListener('click', () => {
+      const v = this.els.video;
+      if (v.paused) {
+        v.playbackRate = this.playbackRate;
+        v.play().catch(() => {});
+      } else {
+        v.pause();
       }
-      const degBtn = e.target.closest('[data-tt-deg]');
-      if (degBtn && this.isVideoOrbit) {
-        this.stopAuto();
-        this.setVideoOrbitDeg(Number(degBtn.dataset.ttDeg));
-      }
+      this._syncPlayBtn();
+    });
+
+    this.els.btnBack.addEventListener('click', () => {
+      this.els.video.pause();
+      this._syncPlayBtn();
+      this._seekTo((this.els.video.currentTime || 0) - FRAME_STEP);
+    });
+
+    this.els.btnFwd.addEventListener('click', () => {
+      this.els.video.pause();
+      this._syncPlayBtn();
+      this._seekTo((this.els.video.currentTime || 0) + FRAME_STEP);
+    });
+
+    this.els.btnSpeed.addEventListener('click', () => {
+      const rates = [0.25, 0.5, 1];
+      const nextIdx = (rates.indexOf(this.playbackRate) + 1) % rates.length;
+      this.playbackRate = rates[nextIdx];
+      this.els.video.playbackRate = this.playbackRate;
+      this.els.btnSpeed.textContent = `${this.playbackRate}×`;
     });
 
     this.els.range.addEventListener('input', () => {
-      this.stopAuto();
-      if (this.isVideoOrbit) {
-        this.setVideoOrbitDeg(Number(this.els.range.value));
-      } else {
-        this.setAngleIndex(Number(this.els.range.value));
-      }
+      this.els.video.pause();
+      this._syncPlayBtn();
+      const dur = this._duration();
+      const t = (Number(this.els.range.value) / 800) * dur;
+      this._seekTo(t);
     });
 
-    this.els.btnLines.addEventListener('click', () => {
-      this.showOverlay = !this.showOverlay;
-      this.els.btnLines.classList.toggle('is-active', this.showOverlay);
-      this.els.btnLines.setAttribute('aria-pressed', String(this.showOverlay));
-      this.els.overlay.style.opacity = this.showOverlay ? '1' : '0';
+    this.els.video.addEventListener('timeupdate', () => this._syncTimeUI());
+    this.els.video.addEventListener('loadedmetadata', () => {
+      const clip = FORM_STUDIO_CLIPS[this.sportId];
+      const startT = clip?.phases?.[0]?.time ?? 0;
+      this._seekTo(startT);
+      this._syncTimeUI();
     });
+    this.els.video.addEventListener('play', () => this._syncPlayBtn());
+    this.els.video.addEventListener('pause', () => this._syncPlayBtn());
 
-    this.els.btnAuto.addEventListener('click', () => {
-      if (this.autoTimer) this.stopAuto();
-      else this.startAuto();
-    });
-
-    // Pointer drag horizontally to scrub 360° video OR switch real-athlete angle photos
+    // Drag horizontally on the video to scrub frame-by-frame
     const vp = this.els.viewport;
     vp.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
-      this.stopAuto();
+      this.els.video.pause();
+      this._syncPlayBtn();
       this.dragStartX = e.clientX;
-      this.dragAccum = 0;
+      this.dragStartTime = this.els.video.currentTime || 0;
       vp.classList.add('is-dragging');
       vp.setPointerCapture?.(e.pointerId);
     });
 
     vp.addEventListener('pointermove', (e) => {
       if (this.dragStartX == null) return;
+      const rect = vp.getBoundingClientRect();
       const dx = e.clientX - this.dragStartX;
-      this.dragStartX = e.clientX;
-      if (this.isVideoOrbit) {
-        this.setVideoOrbitDeg(this.orbitDeg + dx * 0.65);
-        return;
-      }
-      this.dragAccum += dx;
-      const stepPx = 64;
-      if (Math.abs(this.dragAccum) >= stepPx) {
-        const delta = this.dragAccum > 0 ? 1 : -1;
-        this.dragAccum -= delta * stepPx;
-        this.setAngleIndex(this.angleIndex + delta);
-      }
+      const dur = this._duration();
+      const nextT = this.dragStartTime + (dx / Math.max(240, rect.width)) * dur;
+      this._seekTo(nextT);
     });
 
     const endDrag = () => {
       this.dragStartX = null;
-      this.dragAccum = 0;
       vp.classList.remove('is-dragging');
     };
     vp.addEventListener('pointerup', endDrag);
     vp.addEventListener('pointercancel', endDrag);
   }
 
+  _duration() {
+    const d = this.els.video?.duration;
+    return Number.isFinite(d) && d > 0 ? d : 8;
+  }
+
+  _seekTo(sec) {
+    const dur = this._duration();
+    const clamped = Math.max(0, Math.min(dur - 0.02, sec));
+    if (this.els.video) {
+      this.els.video.currentTime = clamped;
+    }
+    this._syncTimeUI(clamped);
+  }
+
+  _syncPlayBtn() {
+    if (!this.els.btnPlay || !this.els.video) return;
+    const playing = !this.els.video.paused;
+    this.els.btnPlay.textContent = playing ? 'Pause' : 'Play';
+    this.els.btnPlay.classList.toggle('is-active', playing);
+  }
+
+  _syncTimeUI(explicitTime = null) {
+    const clip = FORM_STUDIO_CLIPS[this.sportId];
+    if (!clip) return;
+    const dur = this._duration();
+    const t = explicitTime != null ? explicitTime : this.els.video.currentTime || 0;
+    this.els.timePill.textContent = `${fmtSec(t)} / ${fmtSec(dur)}`;
+    this.els.scrubTime.textContent = fmtSec(t);
+    this.els.range.value = String(Math.round((t / dur) * 800));
+
+    // Highlight nearest phase
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    clip.phases.forEach((p, idx) => {
+      const diff = Math.abs(p.time - t);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = idx;
+      }
+    });
+    if (bestIdx !== this.activePhaseIdx) {
+      this._renderPhaseInfo(bestIdx);
+    }
+  }
+
+  _renderPhaseInfo(idx) {
+    const clip = FORM_STUDIO_CLIPS[this.sportId];
+    const phase = clip?.phases?.[idx];
+    if (!phase) return;
+    this.activePhaseIdx = idx;
+    this.els.phaseTag.textContent = `${clip.sport.toUpperCase()} · PHASE ${phase.num} OF ${clip.phases.length}`;
+    this.els.phaseTitle.textContent = `${phase.label} (${fmtSec(phase.time)})`;
+    this.els.phaseTarget.innerHTML = `<span class="archetype-chip">${phase.target}</span>`;
+    this.els.phaseCue.textContent = phase.cue;
+    this.els.phaseMistake.textContent = phase.mistake;
+    this.els.phaseDrill.textContent = phase.drill;
+    this.els.phasePills.querySelectorAll('[data-fs-phase]').forEach((b) => {
+      b.classList.toggle('is-active', Number(b.dataset.fsPhase) === idx);
+    });
+  }
+
+  jumpToPhase(idx) {
+    const clip = FORM_STUDIO_CLIPS[this.sportId];
+    const phase = clip?.phases?.[idx];
+    if (!phase) return;
+    this.els.video.pause();
+    this._syncPlayBtn();
+    this._seekTo(phase.time);
+    this._renderPhaseInfo(idx);
+  }
+
   setSport(sportId) {
     this.stopAuto();
-    this.sportId = STUDIO_3D_POSES[sportId] ? sportId : 'basketball';
-    const pose = STUDIO_3D_POSES[this.sportId];
-    this._preload(pose);
+    this.sportId = FORM_STUDIO_CLIPS[sportId] ? sportId : 'cricket';
+    const clip = FORM_STUDIO_CLIPS[this.sportId];
 
-    this.els.sportPills.querySelectorAll('[data-tt-sport]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.ttSport === this.sportId);
+    this.els.sportPills.querySelectorAll('[data-fs-sport]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.fsSport === this.sportId);
     });
 
-    this.els.title.textContent = pose.title;
-    this.els.subtitle.textContent = pose.subtitle;
-    this.els.athleteTag.textContent = `${pose.sport} · ${pose.athleteTag}`;
+    this.els.title.textContent = clip.title;
+    this.els.subtitle.textContent = clip.subtitle;
 
-    const orbitSrc = this.orbitVideos?.[this.sportId];
-    this.isVideoOrbit = Boolean(orbitSrc);
-
-    if (this.isVideoOrbit) {
-      this.els.image.hidden = true;
-      this.els.video.hidden = false;
-      this.els.video.src = orbitSrc;
-      this.els.video.pause();
-      this.els.video.load();
-      this.els.dragHint.textContent = 'Drag Left / Right to Orbit 360°';
-      this.els.scrubLabel.textContent = '360° Orbit Angle';
-      this.els.range.min = '0';
-      this.els.range.max = '359';
-      this.els.range.step = '1';
-      this.els.btnAuto.textContent = 'Auto-Orbit';
-      this.els.note.textContent = 'Real-athlete frozen 360° clip active — drag horizontally or use angle pills to inspect every angle.';
-      this.els.anglePills.innerHTML = [
-        { deg: 0, label: 'Front' },
-        { deg: 90, label: 'Side' },
-        { deg: 180, label: 'Back' },
-        { deg: 270, label: 'Left' },
-      ]
-        .map((p, i) => `<button type="button" class="orbit-pill${i === 0 ? ' is-active' : ''}" data-tt-deg="${p.deg}">${p.label}</button>`)
-        .join('');
-      this.setVideoOrbitDeg(0);
-    } else {
-      this.els.video.pause();
-      this.els.video.removeAttribute('src');
-      this.els.video.hidden = true;
-      this.els.image.hidden = false;
-      this.els.dragHint.textContent = 'Real Athlete · Drag or Tap Angles';
-      this.els.scrubLabel.textContent = 'Verified Angle';
-      this.els.range.min = '0';
-      this.els.range.max = String(Math.max(0, pose.angles.length - 1));
-      this.els.range.step = '1';
-      this.els.btnAuto.textContent = 'Auto-Cycle';
-      this.els.note.innerHTML =
-        'Showing verified real-athlete reference angles. Drop a frozen 360° orbit MP4 into <code>assets/videos/</code> to unlock full 0°–360° smooth scrubbing.';
-      this.els.anglePills.innerHTML = pose.angles
-        .map(
-          (a, i) =>
-            `<button type="button" class="orbit-pill${i === 0 ? ' is-active' : ''}" data-tt-idx="${i}">${a.shortLabel}</button>`
-        )
-        .join('');
-      this.setAngleIndex(0);
-    }
-  }
-
-  setVideoOrbitDeg(deg) {
-    const pose = STUDIO_3D_POSES[this.sportId];
-    this.orbitDeg = ((Math.round(deg) % 360) + 360) % 360;
-    const vid = this.els.video;
-    if (vid && Number.isFinite(vid.duration) && vid.duration > 0) {
-      vid.currentTime = (this.orbitDeg / 360) * vid.duration;
-    }
-    const label =
-      this.orbitDeg < 45 || this.orbitDeg >= 315
-        ? 'Front'
-        : this.orbitDeg < 135
-        ? 'Side'
-        : this.orbitDeg < 225
-        ? 'Back'
-        : 'Left';
-    this.els.compass.textContent = `${this.orbitDeg}° · ${label}`;
-    this.els.scrubDeg.textContent = `${this.orbitDeg}° (${label})`;
-    this.els.range.value = String(this.orbitDeg);
-
-    // Match closest coaching note from pose.angles
-    const nearest = pose.angles.reduce((best, cur) =>
-      Math.abs(cur.deg - this.orbitDeg) < Math.abs(best.deg - this.orbitDeg) ? cur : best
-    );
-    this.els.focusTitle.textContent = nearest.focus;
-    this.els.focusCue.textContent = nearest.cue;
-    this.els.metrics.innerHTML = (nearest.metrics || [])
-      .map((m) => `<span class="archetype-chip">${m}</span>`)
-      .join('');
-    this.els.overlay.innerHTML = nearest.overlaySvg || '';
-    this.els.overlay.style.opacity = this.showOverlay ? '1' : '0';
-
-    this.els.anglePills.querySelectorAll('[data-tt-deg]').forEach((b) => {
-      const d = Number(b.dataset.ttDeg);
-      const diff = Math.min(Math.abs(d - this.orbitDeg), 360 - Math.abs(d - this.orbitDeg));
-      b.classList.toggle('is-active', diff <= 45);
-    });
-  }
-
-  setAngleIndex(idx) {
-    const pose = STUDIO_3D_POSES[this.sportId];
-    if (!pose) return;
-    const len = pose.angles.length;
-    this.angleIndex = ((idx % len) + len) % len;
-    const angle = pose.angles[this.angleIndex];
-
-    this.els.image.src = angle.src;
-    this.els.image.alt = `${pose.sport} ${pose.title} — ${angle.label} view`;
-    this.els.overlay.innerHTML = angle.overlaySvg || '';
-    this.els.overlay.style.opacity = this.showOverlay ? '1' : '0';
-
-    this.els.compass.textContent = `${angle.deg}° · ${angle.shortLabel}`;
-    this.els.scrubDeg.textContent = `${angle.deg}° (${angle.shortLabel})`;
-    this.els.range.value = String(this.angleIndex);
-    this.els.focusTitle.textContent = angle.focus;
-    this.els.focusCue.textContent = angle.cue;
-    this.els.metrics.innerHTML = (angle.metrics || [])
-      .map((m) => `<span class="archetype-chip">${m}</span>`)
+    this.els.phasePills.innerHTML = clip.phases
+      .map(
+        (p, i) =>
+          `<button type="button" class="orbit-pill${i === 0 ? ' is-active' : ''}" data-fs-phase="${i}">${p.num} · ${p.label}</button>`
+      )
       .join('');
 
-    this.els.anglePills.querySelectorAll('[data-tt-idx]').forEach((b) => {
-      b.classList.toggle('is-active', Number(b.dataset.ttIdx) === this.angleIndex);
-    });
-  }
-
-  startAuto() {
-    this.stopAuto();
-    this.els.btnAuto.classList.add('is-active');
-    this.els.btnAuto.setAttribute('aria-pressed', 'true');
-    if (this.isVideoOrbit) {
-      this.autoTimer = setInterval(() => {
-        this.setVideoOrbitDeg(this.orbitDeg + 3);
-      }, 40);
-    } else {
-      this.autoTimer = setInterval(() => {
-        this.setAngleIndex(this.angleIndex + 1);
-      }, 1450);
-    }
+    this.els.video.pause();
+    this.els.video.poster = clip.poster;
+    this.els.video.src = clip.videoUrl;
+    this.els.video.playbackRate = this.playbackRate;
+    this.els.video.load();
+    this._syncPlayBtn();
+    this._renderPhaseInfo(0);
   }
 
   stopAuto() {
-    if (this.autoTimer) {
-      clearInterval(this.autoTimer);
-      this.autoTimer = null;
-    }
-    if (this.els?.btnAuto) {
-      this.els.btnAuto.classList.remove('is-active');
-      this.els.btnAuto.setAttribute('aria-pressed', 'false');
+    if (this.els?.video && !this.els.video.paused) {
+      this.els.video.pause();
+      this._syncPlayBtn();
     }
   }
 }
